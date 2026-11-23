@@ -664,17 +664,53 @@
                  margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.3, footer: 0.3 } };
 
     // ----- Sheet 1: the activities -----
+    // Columns are grouped in coloured sections (band row + coloured headers + light tint), and each day gets its own band.
     var HEAD = ["No", "Date", "Day", "Engineer", "Start", "End", "Hours", "Customer", "Location", "Type", "Machine", "Problem", "What was done", "Status", "Next action"];
     var WID = [5, 16, 6, 18, 7, 7, 7, 24, 16, 18, 26, 36, 48, 11, 32];
+    var SECT = [
+      { from: 1, to: 7, label: "WHEN & WHO", dark: "FF1F56C9", tint: "FFF1F5FD" },
+      { from: 8, to: 11, label: "CUSTOMER & MACHINE", dark: "FF0F766E", tint: "FFEFF7F6" },
+      { from: 12, to: 12, label: "PROBLEM", dark: "FFB42318", tint: "FFFDF2F1" },
+      { from: 13, to: 13, label: "WHAT WAS DONE", dark: "FF18774D", tint: "FFF0F8F3" },
+      { from: 14, to: 15, label: "STATUS & NEXT ACTION", dark: "FFB45309", tint: "FFFEF7EC" }
+    ];
     var PIC_H = 96, PIC_W = 128, PIC_COL = 3 * (PIC_W + 6) / 7 + 2;          // three photos side by side in the last column
-    if (hasPics) { HEAD.push("Photos"); WID.push(Math.ceil(PIC_COL)); }
-    var N = HEAD.length, HR = 6, colPx = Math.ceil(PIC_COL) * 7 + 5;
+    if (hasPics) { HEAD.push("Photos"); WID.push(Math.ceil(PIC_COL)); SECT.push({ from: 16, to: 16, label: "PHOTOS", dark: "FF475467", tint: "FFF6F7F9" }); }
+    function sectOf(col) { for (var q = 0; q < SECT.length; q++) if (col >= SECT[q].from && col <= SECT[q].to) return SECT[q]; return SECT[0]; }
+    var N = HEAD.length, HR = 7, colPx = Math.ceil(PIC_COL) * 7 + 5;
     var ws = wb.addWorksheet("Daily report", { views: [{ state: "frozen", ySplit: HR, showGridLines: false }], pageSetup: page });
     ws.columns = WID.map(function (w) { return { width: w }; });
     titleBlock(ws, N, "Daily Activity Report");
+    var white = { style: "thin", color: { argb: "FFFFFFFF" } };
+    ws.getRow(HR - 1).height = 20;
+    SECT.forEach(function (sx) {
+      if (sx.to > sx.from) ws.mergeCells(HR - 1, sx.from, HR - 1, sx.to);
+      var c = ws.getCell(HR - 1, sx.from); c.value = sx.label;
+      c.font = { name: "Calibri", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+      c.fill = fill(sx.dark); c.alignment = { vertical: "middle", horizontal: "center" };
+      c.border = { left: white, right: white };
+    });
     headRow(ws, HR, HEAD);
-    var total = 0, r = HR;
+    for (var hc = 1; hc <= N; hc++) {
+      var hcell = ws.getRow(HR).getCell(hc), sx = sectOf(hc);
+      hcell.fill = fill(sx.tint); hcell.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: sx.dark } };
+      hcell.border = { top: thin, left: thin, right: thin, bottom: { style: "medium", color: { argb: sx.dark } } };
+    }
+    var total = 0, r = HR, lastDay = null;
     rows.forEach(function (m, i) {
+      var dayKey = sortKey(m);
+      if (dayKey !== lastDay) {
+        lastDay = dayKey;
+        var same = rows.filter(function (o) { return sortKey(o) === dayKey; }), dh = same.reduce(function (t, o) { return t + hours(o); }, 0);
+        r++;
+        ws.mergeCells(r, 1, r, N);
+        var bc = ws.getCell(r, 1);
+        bc.value = (m.kind === "week" ? "Weekly report · " + weekText(m.date) : parse(m.date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })) +
+                   "     " + same.length + (same.length === 1 ? " activity" : " activities") + (dh ? " · " + (Math.round(dh * 10) / 10) + " h" : "");
+        bc.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+        bc.fill = fill("FF27364B"); bc.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+        ws.getRow(r).height = 20;
+      }
       r++;
       var h = hours(m); total += h;
       var vals = [i + 1, m.kind === "week" ? weekText(m.date) : xlDate(m.date), m.kind === "week" ? "Week" : parse(m.date).toLocaleDateString("en-GB", { weekday: "short" }), who(m.by), m.start, m.end, h ? Math.round(h * 100) / 100 : null,
@@ -685,12 +721,17 @@
         c.font = { name: "Calibri", size: 10.5, color: { argb: INK } };
         c.border = box;
         c.alignment = { vertical: "top", wrapText: true, horizontal: (k <= 2 || (k >= 4 && k <= 6) || k === 13) ? "center" : "left" };
-        if (i % 2 === 1) c.fill = fill(SOFT);
+        c.fill = fill(sectOf(k + 1).tint);
       });
+      row.getCell(4).font = { name: "Calibri", size: 10.5, bold: true, color: { argb: INK } };
+      row.getCell(8).font = { name: "Calibri", size: 10.5, bold: true, color: { argb: INK } };
+      if (m.problem) row.getCell(12).font = { name: "Calibri", size: 10.5, color: { argb: "FFB42318" } };
+      if (m.next) row.getCell(15).font = { name: "Calibri", size: 10.5, color: { argb: "FF8F4A00" } };
       row.getCell(2).numFmt = "dd mmm yyyy"; row.getCell(7).numFmt = "0.0";
       var sc = row.getCell(14); sc.fill = fill(ST_FILL[m.status]); sc.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: ST_INK[m.status] } };
+      sc.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
       if (hasPics) {
-        var pc = row.getCell(N); pc.border = box; if (i % 2 === 1) pc.fill = fill(SOFT);
+        var pc = row.getCell(N); pc.border = box; pc.fill = fill(sectOf(N).tint);
         var x = 4;
         (m.photos || []).forEach(function (p) {
           var im = pics[p]; if (!im) return;
@@ -728,6 +769,9 @@
     ws2.columns = [5, 24, 12, 14, 10, 10, 10, 10, 60].map(function (w) { return { width: w }; });
     titleBlock(ws2, N2, "Daily Activity Report: Summary per Engineer");
     headRow(ws2, HR, HEAD2);
+    [[6, "FF18774D"], [7, "FFB45309"], [8, "FF5D6B7E"]].forEach(function (z) { ws2.getRow(HR).getCell(z[0]).fill = fill(z[1]); });
+    for (var hk = 1; hk <= 5; hk++) ws2.getRow(HR).getCell(hk).fill = fill(BLUE);
+    ws2.getRow(HR).getCell(9).fill = fill("FF0F766E");
     var per = {};
     rows.forEach(function (m) {
       var p = per[m.by] || (per[m.by] = { name: who(m.by), n: 0, days: {}, h: 0, done: 0, ongoing: 0, pending: 0, cust: {} });
@@ -745,6 +789,7 @@
         c.alignment = { vertical: "top", wrapText: true, horizontal: (k === 1 || k === 8) ? "left" : "center" };
         if (i % 2 === 1) c.fill = fill(SOFT);
       });
+      [[6, "done"], [7, "ongoing"], [8, "pending"]].forEach(function (z) { var c = row.getCell(z[0]); if (c.value) { c.fill = fill(ST_FILL[z[1]]); c.font = { name: "Calibri", size: 10.5, bold: true, color: { argb: ST_INK[z[1]] } }; } });
       row.getCell(5).numFmt = "0.0";
       sum.n += p.n; sum.h += p.h; sum.done += p.done; sum.ongoing += p.ongoing; sum.pending += p.pending;
     });
