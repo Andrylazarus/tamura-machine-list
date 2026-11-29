@@ -102,6 +102,15 @@ table.x td{padding:3px 4px;vertical-align:middle}
 .pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;white-space:nowrap}
 .pill.ok{background:var(--accent-soft);color:var(--accent)}
 .pill.used{background:var(--soft);color:var(--muted)}
+.dr{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;display:grid;gap:6px;font-size:13px}
+.dr.has{border-style:solid;border-color:var(--accent-soft);background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
+.dr .drh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between}
+.dr .drh b{font-family:var(--display);font-size:16px;font-weight:600;color:var(--accent);letter-spacing:.02em}
+.dr ul{margin:0;padding-left:18px;display:grid;gap:2px}
+.dr li{overflow-wrap:anywhere}
+.dr .t{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.dr .none{color:var(--muted)}
+.pill.auto{background:var(--accent);color:var(--accent-fg)}
 .empty{text-align:center;padding:40px 16px;background:var(--card);border:1px dashed var(--line);border-radius:10px}
 .empty p{color:var(--muted)}
 @media (max-width:620px){
@@ -172,6 +181,7 @@ table.x td{padding:3px 4px;vertical-align:middle}
     <div class="controls">
       <select id="weekSel" class="weeksel" aria-label="Choose week"></select>
       <select id="newWeek" class="weeksel" aria-label="Add a week"></select>
+      <button id="syncDaily" title="Fill customer and job from your Daily Report activities">↻ Daily Report</button>
       <button id="delWeek" class="danger">Delete week</button>
       <button id="backupBtn" title="Save all your data to a file">Backup</button>
       <button id="restoreBtn" title="Load data from a backup file">Restore</button>
@@ -285,7 +295,17 @@ window.TC_CLOUD=(function(){
   return{
     load:()=>ready,
     write:(key,data)=>sb.from(T).upsert({user_id:me.id,key,data,updated_at:new Date().toISOString()}).then(r=>{if(r.error)throw r.error}),
-    remove:key=>sb.from(T).delete().eq('user_id',me.id).eq('key',key).then(r=>{if(r.error)throw r.error})
+    remove:key=>sb.from(T).delete().eq('user_id',me.id).eq('key',key).then(r=>{if(r.error)throw r.error}),
+    /* My own Daily Report activities between two dates (YYYY-MM-DD), oldest first */
+    daily:async(from,to)=>{
+      const q=cols=>sb.from('daily_reports').select(cols).eq('created_by',me.id).gte('report_date',from).lte('report_date',to)
+        .order('report_date',{ascending:true}).order('start_time',{ascending:true,nullsFirst:true}).range(0,999);
+      const base='report_date,start_time,customer,location,activity_type,machine,description';
+      let r=await q(base+',report_kind');
+      if(r.error&&/report_kind/.test(r.error.message||''))r=await q(base);   // before daily.sql added weekly entries
+      if(r.error)throw r.error;
+      return (r.data||[]).filter(x=>x.report_kind!=='week');
+    }
   };
 })();
 </script>
@@ -552,6 +572,8 @@ async function load(){
   const keys=Object.keys(S.weeks).sort();
   S.cur=keys[keys.length-1]||null;
   renderAll();
+  $('#syncDaily').hidden=mode!=='cloud';
+  loadDaily(week());
 }
 function showBanner(t,err){$('#banner').innerHTML='<div class="banner'+(err?' err':'')+'">'+esc(t)+'</div>'}
 
@@ -622,6 +644,7 @@ function renderWeek(){
       '<div class="meta"><span>Total <b data-o="dtot">'+rp(legTotal(d))+'</b></span><span>Distance <b data-o="dkm">'+(k==null?'–':k+' km')+'</b></span>'+
       '<button class="x" data-act="del-day" title="Remove this day" aria-label="Remove this day">'+(delArm==='d'+d.id?'<span style="font-size:13px;color:var(--warn)">Tap again to remove</span>':'×')+'</button></div></div>'+
     '<div class="daybody">'+
+      dailyBox(d)+
       '<div class="tools"><select class="fill" data-act="fill" aria-label="Repeat a past day">'+tplOpts+'</select></div>'+
       '<div class="grid2"><div><label class="lbl">Date</label><input type="date" data-f="date" value="'+d.date+'"></div>'+
       '<div><label class="lbl">Customer</label><input list="dlCustomers" data-f="customer" value="'+esc(d.customer)+'" placeholder="e.g. SMT"></div></div>'+
@@ -648,6 +671,77 @@ function updateTotals(){
 }
 function saveWeek(){if(S.cur)queueSave('w:'+S.cur)}
 
+/* ---------- Daily Report link: customer + job follow your activities on the same date ---------- */
+const DR={};           // date -> [activities] from the Daily Report (only your own entries)
+const DRwk={};         // week start -> true once loaded
+const SKIP_TYPES=/^(leave|cuti)$/i;
+function actJob(a){
+  const head=[a.activity_type,a.machine].map(x=>(x||'').trim()).filter(Boolean).join(' ');
+  let desc=(a.description||'').trim().split(/\r?\n/)[0];
+  if(desc.length>90)desc=desc.slice(0,87).trim()+'…';
+  return head&&desc?head+': '+desc:(head||desc);
+}
+function dailyFill(date){
+  const acts=(DR[date]||[]).filter(a=>!SKIP_TYPES.test((a.activity_type||'').trim()));
+  if(!acts.length)return null;
+  const cust=[];acts.forEach(a=>{const c=(a.customer||'').trim();if(c&&!cust.some(x=>x.toLowerCase()===c.toLowerCase()))cust.push(c)});
+  const jobs=[];acts.forEach(a=>{const j=actJob(a);if(j&&!jobs.includes(j))jobs.push(j)});
+  return{customer:cust.join(' / '),jobs:jobs.length?jobs:['']};
+}
+const cleanJobs=j=>(j||[]).map(x=>(x||'').trim()).filter(Boolean);
+const sameJobs=(a,b)=>JSON.stringify(cleanJobs(a))===JSON.stringify(cleanJobs(b));
+/* untouched = empty, or still exactly what the Daily Report filled in last time */
+function followsDaily(d){
+  if(!(d.customer||'').trim()&&!cleanJobs(d.jobs).length)return true;
+  return !!(d.auto&&(d.customer||'')===d.auto.customer&&sameJobs(d.jobs,d.auto.jobs));
+}
+function applyFill(d,f){d.customer=f.customer;d.jobs=clone(f.jobs);d.auto=clone(f)}
+/* Fill the days of week w that still follow the Daily Report; add days that have activities but no card yet */
+function applyDaily(w){
+  if(!w||!DRwk[w.start])return false;
+  let changed=false;const end=addDays(w.start,6);const skip=w.skip||[];
+  Object.keys(DR).filter(dt=>dt>=w.start&&dt<=end&&dailyFill(dt)).forEach(dt=>{
+    if(w.days.some(d=>d.date===dt)||skip.includes(dt))return;
+    const nd=blankDay(dt);const prev=sortedDays(w).filter(x=>x.date<dt&&x.endOdo!=null).pop();if(prev)nd.startOdo=prev.endOdo;
+    w.days.push(nd);w.days.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);changed=true;
+  });
+  w.days.forEach(d=>{
+    const f=dailyFill(d.date);
+    if(f){if(followsDaily(d)&&(d.customer!==f.customer||!sameJobs(d.jobs,f.jobs)||!d.auto)){applyFill(d,f);changed=true}}
+    else if(d.auto&&followsDaily(d)&&DR[d.date]!==undefined){d.customer='';d.jobs=[''];delete d.auto;changed=true}  // activity was deleted
+  });
+  return changed;
+}
+async function loadDaily(w,force){
+  if(mode!=='cloud'||!w||!window.TC_CLOUD.daily)return;
+  if(DRwk[w.start]&&!force){if(applyDaily(w)){renderWeek();updateTotals();saveWeek()}return}
+  const btn=$('#syncDaily');btn.disabled=true;
+  try{
+    const end=addDays(w.start,6);
+    const rows=await window.TC_CLOUD.daily(w.start,end);
+    for(let d=w.start;d<=end;d=addDays(d,1))DR[d]=[];
+    rows.forEach(r=>(DR[r.report_date]=DR[r.report_date]||[]).push(r));
+    DRwk[w.start]=true;
+    const ch=applyDaily(w);
+    if(w===week()){renderWeek();updateTotals();renderWeekSel()}
+    if(ch)queueSave('w:'+w.start);
+    if(force)showMsg(rows.length?'Daily Report: '+rows.length+' activit'+(rows.length===1?'y':'ies')+' this week. Days you changed by hand were left as they are.':'No Daily Report activities of yours in this week yet.');
+  }catch(e){showMsg('Couldn’t read the Daily Report ('+(e&&(e.message||e.code)||'error')+').')}
+  btn.disabled=false;
+}
+function dailyBox(d){
+  if(mode!=='cloud')return'';
+  const wk=S.cur;if(d.date<wk||d.date>addDays(wk,6))return'<div class="dr"><span class="none">This date is outside this week, so it is not linked to the Daily Report.</span></div>';
+  if(!DRwk[wk])return'<div class="dr"><span class="none">Daily Report: loading…</span></div>';
+  const acts=DR[d.date]||[];
+  if(!acts.length)return'<div class="dr"><span class="none">No activity in your <a href="../daily/">Daily Report</a> on this date.</span></div>';
+  const follows=followsDaily(d)&&d.auto;
+  return'<div class="dr has"><div class="drh"><b>From Daily Report</b>'+
+    (follows?'<span class="pill auto" title="Customer and job update when you change the Daily Report">Linked</span>':!dailyFill(d.date)?'<span class="pill used">Leave</span>':'<button class="ghost" data-act="use-daily" title="Replace customer and job with the Daily Report">↻ Use Daily Report</button>')+'</div>'+
+    '<ul>'+acts.map(a=>'<li>'+(a.start_time?'<span class="t">'+esc(String(a.start_time).slice(0,5))+'</span> ':'')+'<b>'+esc(a.customer||'—')+'</b>'+(a.location?' · '+esc(a.location):'')+' — '+esc(actJob(a)||'no description')+'</li>').join('')+'</ul></div>';
+}
+$('#syncDaily').onclick=()=>loadDaily(week(),true);
+
 /* ---------- day events ---------- */
 const main=$('#main');
 main.addEventListener('input',e=>{
@@ -666,7 +760,7 @@ main.addEventListener('input',e=>{
   updateTotals();saveWeek();
 });
 main.addEventListener('change',e=>{
-  const el=e.target,f=el.dataset.f;const card=el.closest('.day');if(!card)return;
+  const el=e.target,f=el.dataset.f;const card=el.closest('.day');if(!card)return;let w0;
   const d=week().days[+card.dataset.d];
   if(el.dataset.act==='fill'){
     const t=templates()[+el.value];if(!t)return;
@@ -682,7 +776,8 @@ main.addEventListener('change',e=>{
     const l=d.legs[+el.dataset.l];el.value=thou(l.amount);
     if(l.dir&&l.amount!=null&&S.settings.places[l.dir.trim()]!==l.amount){S.settings.places[l.dir.trim()]=l.amount;queueSave('settings');refreshLists()}
   }
-  if(f==='date'){refreshLists();renderWeekSel()}
+  if(f==='date'){if(d.auto&&followsDaily(d)){d.customer='';d.jobs=[''];delete d.auto}
+    w0=week();w0.days.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);applyDaily(w0);renderWeek();updateTotals();saveWeek();refreshLists();renderWeekSel()}
   if(f==='customer'||f==='job')refreshLists();
 });
 main.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.f==='routeName'){e.preventDefault();main.querySelector('[data-act="save-route"]').click()}});
@@ -691,7 +786,8 @@ document.addEventListener('click',e=>{
   const act=b.dataset.act;
   if(act==='new-week'){newWeek();return}
   const card=b.closest('.day');const w=week();const d=card?w.days[+card.dataset.d]:null;
-  if(act==='add-leg'){d.legs.push({dir:'',amount:null,remark:''});renderWeek();const ins=main.querySelectorAll('.day[data-d="'+card.dataset.d+'"] [data-f="dir"]');ins[ins.length-1].focus()}
+  if(act==='use-daily'){const f=dailyFill(d.date);if(!f)return;applyFill(d,f);renderWeek();refreshLists()}
+  else if(act==='add-leg'){d.legs.push({dir:'',amount:null,remark:''});renderWeek();const ins=main.querySelectorAll('.day[data-d="'+card.dataset.d+'"] [data-f="dir"]');ins[ins.length-1].focus()}
   else if(act==='del-leg'){d.legs.splice(+b.dataset.l,1);renderWeek()}
   else if(act==='add-job'){d.jobs.push('');renderWeek();const ins=main.querySelectorAll('.day[data-d="'+card.dataset.d+'"] [data-f="job"]');ins[ins.length-1].focus()}
   else if(act==='del-job'){d.jobs.splice(+b.dataset.j,1);renderWeek()}
@@ -710,12 +806,15 @@ document.addEventListener('click',e=>{
   }
   else if(act==='del-day'){
     if(delArm!=='d'+d.id){delArm='d'+d.id;renderWeek();setTimeout(()=>{if(delArm==='d'+d.id){delArm=null;renderWeek()}},3000);return}
-    delArm=null;w.days.splice(+card.dataset.d,1);renderWeek();
+    delArm=null;w.days.splice(+card.dataset.d,1);
+    if(dailyFill(d.date)){w.skip=w.skip||[];if(!w.skip.includes(d.date))w.skip.push(d.date)}   // don't bring it back from the Daily Report
+    renderWeek();
   }
   else if(act==='add-day'){
     const ds=sortedDays(w);const last=ds[ds.length-1];
     const nd=blankDay(last?addDays(last.date,1):w.start);if(last&&last.endOdo!=null)nd.startOdo=last.endOdo;
-    w.days.push(nd);renderWeek();
+    if(w.skip)w.skip=w.skip.filter(x=>x!==nd.date);
+    w.days.push(nd);applyDaily(w);renderWeek();
   }
   else return;
   updateTotals();saveWeek();
@@ -725,11 +824,11 @@ document.addEventListener('click',e=>{
 function thisMonday(){const n=new Date();const t=iso(new Date(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())));const wd=parseD(t).getUTCDay();return addDays(t,wd===0?-6:1-wd)}
 function newWeek(start){
   if(!start){start=thisMonday();while(S.weeks[start])start=addDays(start,7)}
-  if(S.weeks[start]){S.cur=start;renderAll();return}
+  if(S.weeks[start]){S.cur=start;renderAll();loadDaily(S.weeks[start]);return}
   const days=[0,1,2,3,4].map(n=>blankDay(addDays(start,n)));
   const prev=Object.keys(S.weeks).filter(k=>k<start).sort().pop();
   if(prev){const ld=sortedDays(S.weeks[prev]).filter(d=>d.endOdo!=null).pop();if(ld)days[0].startOdo=ld.endOdo}
-  S.weeks[start]={start,days};S.cur=start;queueSave('w:'+start);renderAll();
+  S.weeks[start]={start,days};S.cur=start;queueSave('w:'+start);renderAll();loadDaily(S.weeks[start]);
 }
 function renderNewWeekSel(){
   const m=thisMonday();let opts='<option value="">+ New week…</option>';
@@ -739,7 +838,7 @@ function renderNewWeekSel(){
   $('#newWeek').innerHTML=opts;
 }
 $('#newWeek').onchange=e=>{const v=e.target.value;e.target.value='';if(v)newWeek(v)};
-$('#weekSel').onchange=e=>{S.cur=e.target.value;saveRoute=null;renderAll()};
+$('#weekSel').onchange=e=>{S.cur=e.target.value;saveRoute=null;renderAll();loadDaily(week())};
 let weekArm=false;
 $('#delWeek').onclick=()=>{
   if(!S.cur)return;
@@ -845,7 +944,7 @@ $('#restoreFile').onchange=async e=>{
     oldKeys.filter(k=>!S.weeks[k]).forEach(k=>queueSave('w:'+k));
     keys.forEach(k=>queueSave('w:'+k));queueSave('settings');queueSave('extra');
     $('#banner').innerHTML='';
-    renderAll();showMsg('Restored '+keys.length+' week'+(keys.length===1?'':'s')+' from '+f.name);
+    renderAll();loadDaily(week());showMsg('Restored '+keys.length+' week'+(keys.length===1?'':'s')+' from '+f.name);
   }catch(err){showMsg('That file isn’t a Transport Claim backup ('+err.message+').')}
 };
 
