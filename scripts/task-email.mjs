@@ -119,7 +119,9 @@ async function buildEmail(t, events, threadNotes) {
     ["Due", t.due ? fmtDate(t.due) : "No due date"],
     ["Assigned to", assigneeOf(t)]
   ].filter(Boolean);
-  const factRows = facts.map(([k, v]) => `<tr><td style="${FONT}font-size:13px;color:${C.muted};padding:3px 16px 3px 0;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="${FONT}font-size:13px;color:${C.ink};padding:3px 0">${esc(v)}</td></tr>`).join("");
+  const STATUS_COLOR = { todo: "#4b5563", progress: "#1f56c9", waiting: "#b45309", done: "#15803d" };
+  const factCell = ([k, v], i) => `<td valign="top" style="padding:0 ${i < facts.length - 1 ? "28px" : "0"} 0 0"><div style="${FONT}font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${C.muted};padding-bottom:3px">${esc(k)}</div><div style="${FONT}font-size:14px;font-weight:600;color:${k === "Status" ? (STATUS_COLOR[t.status] || C.ink) : C.ink}">${esc(v)}</div></td>`;
+  const factRow = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin-top:14px;padding-top:12px;border-top:1px solid ${C.line}"><tr>${facts.map(factCell).join("")}</tr></table>`;
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:#ffffff">
 <div style="display:none;max-height:0;overflow:hidden">${esc(textParts[0].slice(0, 140))}</div>
@@ -130,9 +132,9 @@ async function buildEmail(t, events, threadNotes) {
     <div style="${FONT}font-size:19px;font-weight:600;line-height:1.35;color:${C.ink};padding-top:4px">${esc(t.title)}</div>
     ${t.customer ? `<div style="padding-top:12px"><span style="${FONT}display:inline-block;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${C.muted};padding-right:8px">Customer</span><span style="${FONT}display:inline-block;font-size:15px;font-weight:700;color:${C.accent};background:${C.soft};border-radius:4px;padding:3px 10px">${esc(t.customer)}</span></div>` : ""}
     ${t.details ? `<div style="padding-top:14px"><div style="${FONT}font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${C.muted};padding-bottom:4px">Problem / details</div><div style="${FONT}font-size:14px;line-height:1.55;color:${C.ink};white-space:pre-wrap">${esc(t.details)}</div></div>` : ""}
+    ${factRow}
   </td></tr>
   <tr><td style="padding:18px 0 4px">${blocks.join('<div style="height:14px;line-height:14px;font-size:0">&nbsp;</div>')}</td></tr>
-  <tr><td style="padding:16px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0">${factRows}</table></td></tr>
   <tr><td style="padding:22px 0 26px">
     <a href="${esc(link)}" style="display:inline-block;padding:10px 20px;background:${C.accent};border-radius:4px;${FONT}font-size:14px;font-weight:600;color:#ffffff;text-decoration:none">View task</a>
   </td></tr>
