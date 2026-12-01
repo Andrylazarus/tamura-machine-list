@@ -1,8 +1,7 @@
 // Ticket-style task emails. Supabase queues every change worth telling people about
 // (supabase/task-email.sql) and starts this job; it sends one email per task with everything
 // that happened since the last email. Recipients: assignee, creator, everyone who wrote in the
-// discussion, plus the task's CC list. The person who made the change is left out (except for a
-// new task, where the creator gets a copy as confirmation). All emails of one task share a
+// discussion, the person who made the change, plus the task's CC list. All emails of one task share a
 // thread in the mailbox. Photos from new discussion messages are embedded in the email.
 import { readFileSync } from "node:fs";
 import nodemailer from "nodemailer";
@@ -157,14 +156,12 @@ for (const taskId of taskIds) {
   if (!t) { console.log(`- ${taskId}: task was deleted, skipped`); await markSent(); continue; }
   try {
     const thread = notes.filter((n) => n.task_id === taskId);
-    // Watchers: assignee, creator, everyone who wrote in the discussion
-    const watchers = new Set([t.assignee, t.created_by, ...thread.map((n) => n.created_by)].filter(Boolean));
-    const actors = new Set(events.filter((e) => e.event !== "created").map((e) => e.actor).filter(Boolean));
-    const onlyActorsChanged = events.every((e) => e.event !== "created");
-    let to = [...watchers].filter((id) => !(onlyActorsChanged && actors.has(id))).map(emailOf).filter(isEmail);
-    let cc = (t.cc_emails || []).filter(isEmail).filter((e) => !to.some((x) => x.toLowerCase() === e.toLowerCase()));
-    const actorEmails = new Set([...actors].map(emailOf).map((e) => e.toLowerCase()));
-    if (onlyActorsChanged) cc = cc.filter((e) => !actorEmails.has(e.toLowerCase()));
+    // Recipients: assignee, creator, everyone who wrote in the discussion, and whoever made this change
+    // (so the sender keeps a copy too, like a ticket system), plus the task's CC list
+    const actors = events.map((e) => e.actor).filter(Boolean);
+    const watchers = new Set([t.assignee, t.created_by, ...thread.map((n) => n.created_by), ...actors].filter(Boolean));
+    let to = [...new Set([...watchers].map(emailOf).filter(isEmail).map((e) => e.toLowerCase()))];
+    let cc = [...new Set((t.cc_emails || []).filter(isEmail).map((e) => e.toLowerCase()))].filter((e) => !to.includes(e));
     if (!to.length && cc.length) { to = cc; cc = []; }
     if (!to.length) { console.log(`- ${code(t)}: nobody else to tell`); await markSent(); continue; }
 
