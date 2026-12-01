@@ -447,7 +447,8 @@
   }
   function mailLine(t) {
     const names = [...new Set([assigneeName(t), personName(t.created_by)].filter(Boolean))];
-    const cc = Array.isArray(t.cc_emails) ? t.cc_emails : [];
+    const allowed = new Set(ccOptions().map(o => o.email));
+    const cc = (Array.isArray(t.cc_emails) ? t.cc_emails : []).filter(e => allowed.has(String(e).toLowerCase()));
     return "Email updates go to " + (names.join(", ") || "the team") + ", everyone in the discussion" + (cc.length ? " · CC: " + cc.join(", ") : "");
   }
 
