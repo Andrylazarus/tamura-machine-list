@@ -63,7 +63,7 @@ function changeLines(c) {
   if (c.due) out.push(["Due date", `${fmtDate(c.due[0])} → ${fmtDate(c.due[1])}`]);
   if (c.assignee) out.push(["Assigned to", `${who(c.assignee[0])} → ${who(c.assignee[1])}`]);
   if (c.title) out.push(["Title", `${c.title[0]} → ${c.title[1]}`]);
-  if (c.cc) { const before = new Set((c.cc[0] || []).map((x) => x.toLowerCase())); const added = (c.cc[1] || []).filter((x) => !before.has(x.toLowerCase())); if (added.length) out.push(["CC added", added.join(", ")]); }
+  // Adding CC addresses is not announced: a change to the CC list alone sends no email
   return out;
 }
 
