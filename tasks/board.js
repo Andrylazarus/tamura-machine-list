@@ -321,7 +321,7 @@
           onclick: async () => { if (t.status === s.id) return; await moveTask(t.id, s.id); const nt = current(); if (nt) { $("fStatus").value = nt.status; renderView(nt); renderMeta(nt); } } },
           h("span", { class: "dot" }), s.short || s.label))),
       t.details ? h("p", { class: "v-details", text: t.details }) : null,
-      state.ccReady && !isAct(t) ? h("div", { class: "v-mail" }, "\u2709\uFE0F ", h("span", { text: mailLine(t) })) : null].filter(Boolean));
+    ].filter(Boolean));
   }
   function closeDrawer() { state.editing = null; $("drawer").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true"); $("scrim").classList.remove("open"); }
   // Discussion on one task: oldest message first, like a forum thread, with the reply box underneath
@@ -444,12 +444,6 @@
     const ok = [], bad = [];
     for (const x of parts) { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)) bad.push(x); else if (!ok.some(y => y.toLowerCase() === x.toLowerCase())) ok.push(x.toLowerCase()); }
     return { ok, bad };
-  }
-  function mailLine(t) {
-    const names = [...new Set([assigneeName(t), personName(t.created_by)].filter(Boolean))];
-    const allowed = new Set(ccOptions().map(o => o.email));
-    const cc = (Array.isArray(t.cc_emails) ? t.cc_emails : []).filter(e => allowed.has(String(e).toLowerCase()));
-    return "Email updates go to " + (names.join(", ") || "the team") + ", everyone in the discussion" + (cc.length ? " · CC: " + cc.join(", ") : "");
   }
 
   // ---------- Photos in the discussion (bucket "task-photos", up to 3 per message, compressed to ~100 KB) ----------
