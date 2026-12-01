@@ -347,7 +347,7 @@
     if (!box.value.includes(tag)) box.value = (box.value && !/\s$/.test(box.value) ? box.value + " " : box.value) + tag;
     box.focus(); box.setSelectionRange(box.value.length, box.value.length);
   }
-  if (window.matchMedia("(max-width: 700px)").matches) $("noteText").placeholder = "Write a message…";
+  if (window.matchMedia("(max-width: 700px)").matches) $("noteText").placeholder = "Update a ticket…";
   $("noteText").addEventListener("input", (e) => e.target.classList.toggle("has-text", !!e.target.value));
   $("noteText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("noteBtn").click(); } });
   $("fAssignee").addEventListener("change", () => { $("otherWrap").hidden = $("fAssignee").value !== OTHER; if (!$("otherWrap").hidden) $("fAssigneeLabel").focus(); });
