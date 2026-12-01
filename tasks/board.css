@@ -348,3 +348,4 @@ div.stat { cursor: default; }
   .n-photos a { width: 30vw; height: 30vw; max-width: 120px; max-height: 120px; }
   .meta-line { padding-bottom: 8px; }
 }
+.req { color: var(--crit); }

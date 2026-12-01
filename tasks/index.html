@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="board.css?v=20261201a">
+<link rel="stylesheet" href="board.css?v=20261201b">
 </head>
 <body data-page="tasks">
 <div class="gate" id="gate">
@@ -130,8 +130,8 @@
         <input class="field" id="fAssigneeLabel" maxlength="80" placeholder="Person without a login">
       </label>
     </div>
-    <label class="f">Customer / location
-      <input class="field" id="fCustomer" maxlength="120" list="customerList" placeholder="Optional">
+    <label class="f"><span id="lCustomer">Customer / location <span class="req" aria-hidden="true">*</span></span>
+      <input class="field" id="fCustomer" maxlength="120" list="customerList" placeholder="Required, e.g. PT Polytron" required>
     </label>
     <datalist id="customerList"></datalist>
     <label class="f" id="ccWrap" hidden>CC email <span class="hint">(optional, they get every update by email, like a ticket)</span>
@@ -171,6 +171,6 @@
 <button class="fab" id="fab" type="button" aria-label="New task">+ New task</button>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="board.js?v=20261201a"></script>
+<script src="board.js?v=20261201b"></script>
 </body>
 </html>

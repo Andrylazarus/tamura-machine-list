@@ -253,6 +253,10 @@
     $("lDue").textContent = act ? "Date" : "Due date";
     $("lTitle").textContent = act ? "Activity" : "Task";
     $("fDue").required = act;
+    // Customer is required for tasks; schedule activities (meetings, training) may have none
+    $("fCustomer").required = !act;
+    $("fCustomer").placeholder = act ? "Optional" : "Required, e.g. PT Polytron";
+    if ($("lCustomer")) $("lCustomer").querySelector(".req").hidden = act;
     $("fTitle").placeholder = act ? "e.g. Customer visit at PT ABC, SPI training for new trainees" : "e.g. Calibrate Koh Young SPI at customer line 3";
     const t = current();
     $("dTitle").textContent = act ? (t ? "Activity details" : "New activity") : (t ? "Task details" : "New task");
@@ -355,6 +359,7 @@
     const a = $("fAssignee").value;
     const act = drawerKind === "activity";
     if (act && !$("fDue").value) { $("fDue").focus(); return toast("Pick a date for the activity."); }
+    if (!act && !$("fCustomer").value.trim()) { $("fCustomer").focus(); return toast("Please fill in the customer."); }
     if (act && $("fStart").value && $("fEnd").value && $("fEnd").value <= $("fStart").value) { $("fEnd").focus(); return toast("End time must be after the start time."); }
     const row = {
       kind: drawerKind, start_time: act ? ($("fStart").value || null) : null, end_time: act ? ($("fEnd").value || null) : null,
