@@ -108,7 +108,7 @@
       </aside>
 
       <main class="main">
-        <div class="tabs" role="tablist" aria-label="Report">
+        <div class="tabs" role="tablist" aria-label="Report" hidden><!-- Weekly reports removed (Dec 2026); old weekly entries stay in the database -->
           <button type="button" role="tab" class="tab" id="tabDay" aria-selected="true">Daily<span class="n" id="tabDayN"></span></button>
           <button type="button" role="tab" class="tab" id="tabWeek" aria-selected="false">Weekly<span class="n" id="tabWeekN"></span></button>
         </div>
@@ -160,7 +160,7 @@
   <form class="dlg" id="editForm" method="dialog">
     <div class="dlg-head"><h2 id="editTitle">Add activity</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
     <div class="dlg-body">
-      <div class="seg" id="kindSeg" role="radiogroup" aria-label="Report for">
+      <div class="seg" id="kindSeg" role="radiogroup" aria-label="Report for" hidden>
         <button type="button" role="radio" data-kind="day" aria-checked="true"><b>Daily</b><small>What I did on one day</small></button>
         <button type="button" role="radio" data-kind="week" aria-checked="false"><b>Weekly</b><small>What I did during a week</small></button>
       </div>
@@ -210,6 +210,6 @@
 <datalist id="typeList"><option value="Service / repair"><option value="Calibration"><option value="Installation"><option value="Preventive maintenance"><option value="Troubleshooting"><option value="Training"><option value="Programming"><option value="Remote support"><option value="Meeting"><option value="Office work"><option value="Travel"><option value="Leave"></datalist>
 <div class="toast" id="toast" hidden></div>
 
-<script src="daily.js?v=20261201b"></script>
+<script src="daily.js?v=20261201c"></script>
 </body>
 </html>

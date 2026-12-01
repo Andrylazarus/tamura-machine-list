@@ -281,7 +281,7 @@
   }
   $("e_customer").addEventListener("input", machineList);
 
-  try { var pv = JSON.parse(localStorage.getItem("tml.daily") || "null"); if (pv) { if (pv.group != null) state.group = pv.group; if (pv.range && pv.range !== "custom") state.range = pv.range; if (pv.view === "week") state.view = "week"; } } catch (e) {}
+  try { var pv = JSON.parse(localStorage.getItem("tml.daily") || "null"); if (pv) { if (pv.group != null) state.group = pv.group; if (pv.range && pv.range !== "custom") state.range = pv.range; } } catch (e) {}
   function savePrefs() { try { localStorage.setItem("tml.daily", JSON.stringify({ group: state.group, range: state.range, view: state.view })); } catch (e) {} }
   $("fGroup").value = state.group; $("fRange").value = state.range;
 
@@ -393,7 +393,7 @@
     if (!on) { state.sel.status.add("ongoing"); state.sel.status.add("pending"); }
     render();
   });
-  function setView(v) { state.view = v; FACETS.forEach(function (f) { state.sel[f.k].clear(); }); savePrefs(); render(); }
+  function setView(v) { state.view = "day"; FACETS.forEach(function (f) { state.sel[f.k].clear(); }); savePrefs(); render(); }
   $("tabDay").addEventListener("click", function () { setView("day"); });
   $("tabWeek").addEventListener("click", function () { setView("week"); });
   $("fGroup").addEventListener("change", function () { state.group = this.value; savePrefs(); render(); });
@@ -447,7 +447,7 @@
     $("editMeta").textContent = m ? ((m.updatedAt ? "Last changed " + new Date(m.updatedAt).toLocaleString("en-GB") + ". " : "") + (ok ? "" : "View only: you can edit your own activities.")) : "This is saved under your name. Add one entry for each job or visit of the day.";
     $("btnSave").hidden = !ok;
     fillWeeks(m && m.kind === "week" ? m.date : ""); $("e_week").value = m && m.kind === "week" ? m.date : iso(mondayOf(new Date())); $("e_week").disabled = !ok;
-    $("kindSeg").hidden = !!m; setKind(m ? m.kind : state.view);
+    $("kindSeg").hidden = true; setKind(m ? m.kind : "day");   // weekly reports are no longer offered
     if (m && m.kind === "week") $("editTitle").textContent = (isAdmin() || m.by !== state.user.id ? who(m.by) + " · " : "") + "Week " + weekText(m.date);
     fillEngineers(m); photoField($("e_photos"), m ? m.photos : [], ok);
     $("e_description").placeholder = "e.g. Replaced projection lamp, ran calibration, result OK";
