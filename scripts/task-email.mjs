@@ -30,9 +30,21 @@ async function api(path, opts = {}) {
 const inList = (ids) => `(${ids.map((x) => `"${x}"`).join(",")})`;
 
 // Let changes made a few seconds apart (new task + first message) go out as one email
-if (WAIT > 0 && !DRY) await new Promise((r) => setTimeout(r, WAIT * 1000));
+if (WAIT > 0 && !DRY && !(env.RESEND || "").trim()) await new Promise((r) => setTimeout(r, WAIT * 1000));
 
-const queue = await api("task_email_queue?select=*&sent_at=is.null&tries=lt.3&order=id");
+// RESEND=TSK-018: send the last email of that task again (with the current layout); nothing is marked
+const RESEND = (env.RESEND || "").trim().toUpperCase();
+let queue;
+if (RESEND) {
+  const num = Number(RESEND.replace(/^TSK-?/, ""));
+  const [rt] = await api(`tasks?select=id&num=eq.${num}`);
+  if (!rt) { console.error(`No task ${RESEND}.`); process.exit(1); }
+  const rows = await api(`task_email_queue?select=*&task_id=eq.${rt.id}&sent_at=not.is.null&order=id.desc&limit=50`);
+  if (!rows.length) { console.error(`${RESEND} has no email to send again.`); process.exit(1); }
+  queue = rows.filter((r) => r.sent_at === rows[0].sent_at).reverse();
+} else {
+  queue = await api("task_email_queue?select=*&sent_at=is.null&tries=lt.3&order=id");
+}
 if (!queue.length) { console.log("Nothing waiting."); process.exit(0); }
 const taskIds = [...new Set(queue.map((q) => q.task_id))];
 const [tasks, notes, profiles] = await Promise.all([
@@ -157,7 +169,7 @@ for (const taskId of taskIds) {
   const events = queue.filter((q) => q.task_id === taskId);
   const ids = events.map((e) => e.id);
   const t = tasks.find((x) => x.id === taskId);
-  const markSent = () => (DRY ? null : api(`task_email_queue?id=in.(${ids.join(",")})`, { method: "PATCH", body: JSON.stringify({ sent_at: new Date().toISOString(), last_error: null }), headers: { Prefer: "return=minimal" } }));
+  const markSent = () => (DRY || RESEND ? null : api(`task_email_queue?id=in.(${ids.join(",")})`, { method: "PATCH", body: JSON.stringify({ sent_at: new Date().toISOString(), last_error: null }), headers: { Prefer: "return=minimal" } }));
   if (!t) { console.log(`- ${taskId}: task was deleted, skipped`); await markSent(); continue; }
   try {
     const thread = notes.filter((n) => n.task_id === taskId);
@@ -173,20 +185,20 @@ for (const taskId of taskIds) {
     const mail = await buildEmail(t, events, thread);
     if (!mail) { await markSent(); continue; }
     const root = `<tsk-${t.id}@${DOMAIN}>`;
-    const first = events.some((e) => e.event === "created");
+    const first = !RESEND && events.some((e) => e.event === "created");
     const headers = first ? {} : { "In-Reply-To": root, References: root };
     if (DRY) { console.log(`- would email ${code(t)} to ${to.join(", ")}${cc.length ? " cc " + cc.join(", ") : ""}: ${mail.subject}`); continue; }
     await mailer.sendMail({
       from: `"Tamura Task Board" <${env.SMTP_USER}>`, to: to.join(", "), cc: cc.length ? cc.join(", ") : undefined,
       subject: mail.subject, html: mail.html, text: mail.text, attachments: mail.attachments,
-      messageId: first ? root : `<tsk-${t.id}-${ids[ids.length - 1]}@${DOMAIN}>`, headers
+      messageId: first ? root : `<tsk-${t.id}-${ids[ids.length - 1]}${RESEND ? "-r" + Date.now() : ""}@${DOMAIN}>`, headers
     });
     await markSent();
     console.log(`- emailed ${code(t)} to ${to.join(", ")}${cc.length ? " cc " + cc.join(", ") : ""} (${events.length} change(s))`);
   } catch (e) {
     failed++;
     console.error(`- ${t ? code(t) : taskId} FAILED: ${e.message}`);
-    for (const ev of events) {
+    if (!RESEND) for (const ev of events) {
       await api(`task_email_queue?id=eq.${ev.id}`, { method: "PATCH", body: JSON.stringify({ tries: ev.tries + 1, last_error: String(e.message).slice(0, 500) }), headers: { Prefer: "return=minimal" } }).catch(() => {});
     }
   }

@@ -6,6 +6,10 @@ name: Task email
 on:
   workflow_dispatch:
     inputs:
+      resend:
+        description: "Send the last email of this task again, e.g. TSK-018 (leave empty for normal runs)"
+        type: string
+        default: ""
       dry_run:
         description: "Only show who would get an email, send nothing"
         type: boolean
@@ -32,3 +36,4 @@ jobs:
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           BATCH_WAIT_SECONDS: "20"
           DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+          RESEND: ${{ inputs.resend }}
