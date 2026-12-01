@@ -279,7 +279,7 @@ div.stat { cursor: default; }
 /* ---------- Task drawer: discussion first, Edit switches to the form ---------- */
 .view-card { display: none; }
 .drawer.viewing .view-card { display: grid; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
-.drawer.viewing .d-body > .row, .drawer.viewing .d-body > label.f, .drawer.viewing .d-body > .grid2, .drawer.viewing .d-body > .kind-seg,
+.drawer.viewing .d-body > .row, .drawer.viewing .d-body > label.f, .drawer.viewing .d-body > div.f, .drawer.viewing .d-body > .grid2, .drawer.viewing .d-body > .kind-seg,
 .drawer.viewing .d-foot, .drawer.viewing .confirm { display: none !important; }
 .drawer.editing #followSec { display: none; }
 .v-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
