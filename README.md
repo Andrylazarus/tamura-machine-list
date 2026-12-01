@@ -137,6 +137,17 @@ Supabase's free tier keeps the data but does not give you point-in-time restore.
 - A task with a due date has an **Add to Google Calendar** link, so each person can put their own reminder in their calendar.
 - The tables are created by `supabase/tasks.sql`. Run it once in the SQL Editor.
 
+### Ticket emails, CC and photos (Team Task)
+
+Every task works like a ticket: when a task is **created**, its **status, priority, due date, title or assignee** changes, **CC** addresses are added, or someone **writes in the discussion**, an email goes out within about a minute. Recipients: the assignee, the creator, everyone who wrote in the discussion, and the task's **CC email** list (up to 10 addresses, also people without a login, e.g. a supervisor or the customer). The person who made the change does not get a copy, except the creator of a new task. All emails of one task stay in one mailbox thread (`[TSK-012] Task title`). Photos from discussion messages (up to 3 per message, compressed to about 100 KB) are shown in the email. Replying to the email does not post on the board; the email has an **Open task & reply** button.
+
+Setup, once:
+1. Supabase → SQL Editor: run `supabase/task-email.sql` (after `tasks.sql` and `daily-email-cron.sql`; it uses the GitHub token stored there).
+2. Nothing new in GitHub secrets: the **Task email** workflow uses `SUPABASE_SERVICE_ROLE_KEY`, `SMTP_USER` and `SMTP_PASS`.
+3. Test: create a task, assign it to someone, and check **Actions → Task email**. In Supabase: `select * from task_email_queue order by id desc;` (`sent_at` = emailed, `last_error` = why not). A failed send is retried every 10 minutes, up to 3 times.
+
+On a phone, the status can be changed from the task itself (the To do / In progress / Waiting / Done buttons), since dragging cards does not work on touch screens.
+
 ### Daily task email (06:00)
 
 Every morning at 06:00 WIB, GitHub runs `scripts/daily-tasks.mjs` (`.github/workflows/daily-tasks.yml`). Each person with an approved account gets one email listing their **To do** and **In progress** tasks. Tasks due within 2 days, or overdue, are flagged at the top. People with no open tasks get no email. A task assigned to someone without a login goes to the person who created it. GitHub's own timer is unreliable, so Supabase starts the job at 06:00 sharp. Set it up once with `supabase/daily-email-cron.sql`, using a GitHub fine-grained token for this repository with **Actions: Read and write**. GitHub's timer still runs at about 06:20 as a backup, and the job never sends the daily email twice on the same day.

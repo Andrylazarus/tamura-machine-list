@@ -1,0 +1,34 @@
+name: Task email
+
+# Ticket-style emails for the Team Task board. Supabase starts this job whenever a task is
+# created or changed or someone writes in its discussion (see supabase/task-email.sql).
+# Runs one at a time; a waiting run picks up everything that is still unsent.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only show who would get an email, send nothing"
+        type: boolean
+        default: false
+
+concurrency:
+  group: task-email
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save --no-audit --no-fund nodemailer@6.9.16
+      - run: node scripts/task-email.mjs
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          BATCH_WAIT_SECONDS: "20"
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}

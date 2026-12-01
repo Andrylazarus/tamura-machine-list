@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="board.css?v=20261111m">
+<link rel="stylesheet" href="board.css?v=20261201a">
 </head>
 <body data-page="tasks">
 <div class="gate" id="gate">
@@ -37,7 +37,7 @@
       <span class="org">PT. Tamura Trade Indonesia · Service Team</span>
       <h1>Team Task Board <span title="This page is still being tested and may change" style="display:inline-block;vertical-align:middle;margin-left:8px;padding:2px 8px;border-radius:999px;font:600 11px/1.4 var(--font-mono,monospace);letter-spacing:.08em;text-transform:uppercase;background:var(--accent-soft);color:var(--accent)">Beta version</span></h1>
     </div>
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <div class="top-nav">
       <div class="me" id="me"></div>
       <a class="btn nav-link" href="../schedule/">Schedule</a>
       <a class="btn" href="../">Machine List</a>
@@ -134,13 +134,23 @@
       <input class="field" id="fCustomer" maxlength="120" list="customerList" placeholder="Optional">
     </label>
     <datalist id="customerList"></datalist>
+    <label class="f" id="ccWrap" hidden>CC email <span class="hint">(optional, they get every update by email, like a ticket)</span>
+      <input class="field" id="fCc" type="text" inputmode="email" autocomplete="off" list="ccList" placeholder="e.g. supervisor@tamura.co.id, customer@pt-abc.com">
+    </label>
+    <datalist id="ccList"></datalist>
 
     <section class="follow" id="followSec">
       <h3>Discussion <span class="thread-n" id="threadCount"></span></h3>
       <div class="thread" id="thread"></div>
       <div class="add-note">
+        <div class="note-photos" id="notePhotos" hidden></div>
         <textarea class="field" id="noteText" maxlength="2000" aria-label="Write a message" placeholder="Write a message or follow-up, e.g. Called customer, visit confirmed for Thursday 09:00"></textarea>
-        <div class="add-note-foot"><span class="hint">Everyone on the team can read and reply. Ctrl+Enter to post.</span><button class="btn primary" type="button" id="noteBtn">Post message</button></div>
+        <div class="add-note-foot">
+          <button class="btn icon" type="button" id="notePhotoBtn" title="Add photos (up to 3)" hidden>📷 <span>Photo</span></button>
+          <input type="file" id="notePhotoInput" accept="image/*" multiple hidden>
+          <span class="hint" id="noteHint">Everyone on the team can read and reply. Ctrl+Enter to post.</span>
+          <button class="btn primary" type="button" id="noteBtn">Post message</button>
+        </div>
       </div>
     </section>
     <div class="meta-line" id="metaLine"></div>
@@ -161,6 +171,6 @@
 <button class="fab" id="fab" type="button" aria-label="New task">+ New task</button>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="board.js?v=20261116b"></script>
+<script src="board.js?v=20261201a"></script>
 </body>
 </html>

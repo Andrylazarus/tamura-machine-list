@@ -2,7 +2,7 @@
   const STATUSES = [
     { id: "todo", label: "To do", color: "var(--muted)" },
     { id: "progress", label: "In progress", color: "var(--accent)" },
-    { id: "waiting", label: "Waiting / follow-up", color: "var(--warn)" },
+    { id: "waiting", label: "Waiting / follow-up", short: "Waiting", color: "var(--warn)" },
     { id: "done", label: "Done", color: "var(--ok)" }
   ];
   const CATEGORIES = ["Customer visit", "Calibration", "Training", "Machine programming", "Repair / troubleshooting", "Report", "Admin", "Other"];
@@ -26,7 +26,7 @@
     return el;
   }
 
-  const state = { showDeadlines: false, lane: "todo", tasks: [], notes: {}, members: [], view: "board", quick: "", q: "", who: "", cat: "", pri: "", me: null, role: null, editing: null };
+  const state = { ccReady: false, photosReady: false, showDeadlines: false, lane: "todo", tasks: [], notes: {}, members: [], view: "board", quick: "", q: "", who: "", cat: "", pri: "", me: null, role: null, editing: null };
   let sb = null, channel = null;
 
   for (const s of STATUSES) $("fStatus").append(h("option", { value: s.id, text: s.label }));
@@ -145,7 +145,7 @@
   function renderBoard(list) {
     const tabs = h("div", { class: "lane-tabs", role: "tablist", "aria-label": "Status" },
       STATUSES.map(s => h("button", { type: "button", role: "tab", "aria-selected": String(state.lane === s.id), onclick: () => { state.lane = s.id; render(); } },
-        h("span", { class: "dot", style: "background:" + s.color }), s.label, h("span", { class: "n", text: String(list.filter(t => t.status === s.id).length) }))));
+        h("span", { class: "dot", style: "background:" + s.color }), h("span", { class: "lbl", text: mobile.matches && s.short ? s.short : s.label }), h("span", { class: "n", text: String(list.filter(t => t.status === s.id).length) }))));
     const board = h("div", { class: "board" });
     for (const s of STATUSES) {
       const items = list.filter(t => t.status === s.id);
@@ -277,6 +277,8 @@
     else if (t && t.assignee_label) { $("fAssignee").value = OTHER; }
     else $("fAssignee").value = t ? "" : (state.me || "");
     $("fAssigneeLabel").value = t ? t.assignee_label : "";
+    if ($("fCc")) { $("ccWrap").hidden = !state.ccReady || (t ? isAct(t) : PAGE === "schedule"); $("fCc").value = t && Array.isArray(t.cc_emails) ? t.cc_emails.join(", ") : ""; }
+    resetNotePhotos();
     $("otherWrap").hidden = $("fAssignee").value !== OTHER;
     $("followSec").hidden = !t;
     $("delBtn").hidden = !(t && canDelete(t));
@@ -309,7 +311,12 @@
         dueChip(t), t.category ? h("span", { class: "chip", text: t.category }) : null,
         t.customer ? h("span", { class: "chip", text: t.customer }) : null),
       h("div", { class: "v-who", text: who ? "Assigned to " + who : "Unassigned" }),
-      t.details ? h("p", { class: "v-details", text: t.details }) : null].filter(Boolean));
+      isAct(t) ? null : h("div", { class: "v-status", role: "group", "aria-label": "Move to status" },
+        STATUSES.map(s => h("button", { type: "button", "aria-pressed": String(t.status === s.id), style: "--c:" + s.color,
+          onclick: async () => { if (t.status === s.id) return; await moveTask(t.id, s.id); const nt = current(); if (nt) { $("fStatus").value = nt.status; renderView(nt); renderMeta(nt); } } },
+          h("span", { class: "dot" }), s.short || s.label))),
+      t.details ? h("p", { class: "v-details", text: t.details }) : null,
+      state.ccReady && !isAct(t) ? h("div", { class: "v-mail" }, "\u2709\uFE0F ", h("span", { text: mailLine(t) })) : null].filter(Boolean));
   }
   function closeDrawer() { state.editing = null; $("drawer").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true"); $("scrim").classList.remove("open"); }
   // Discussion on one task: oldest message first, like a forum thread, with the reply box underneath
@@ -323,6 +330,8 @@
         h("div", { class: "note-b" },
           h("div", { class: "meta" }, h("b", { text: name + (mine ? " (you)" : "") }), h("span", { text: fmtTime(n.created_at) })),
           h("p", { text: n.body }),
+          Array.isArray(n.photos) && n.photos.length ? h("div", { class: "n-photos" }, n.photos.filter(p => typeof p === "string").map((p, i) =>
+            h("a", { href: photoUrl(p), target: "_blank", rel: "noopener" }, h("img", { src: photoUrl(p), alt: "Photo " + (i + 1), loading: "lazy" })))) : null,
           h("div", { class: "note-act" },
             h("button", { class: "del", type: "button", text: "Reply", onclick: () => replyTo(name) }),
             (state.role === "admin" || mine) ? h("button", { class: "del", type: "button", text: "Delete", onclick: () => deleteNote(n) }) : null)));
@@ -333,6 +342,8 @@
     if (!box.value.includes(tag)) box.value = (box.value && !/\s$/.test(box.value) ? box.value + " " : box.value) + tag;
     box.focus(); box.setSelectionRange(box.value.length, box.value.length);
   }
+  if (window.matchMedia("(max-width: 700px)").matches) $("noteText").placeholder = "Write a message…";
+  $("noteText").addEventListener("input", (e) => e.target.classList.toggle("has-text", !!e.target.value));
   $("noteText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("noteBtn").click(); } });
   $("fAssignee").addEventListener("change", () => { $("otherWrap").hidden = $("fAssignee").value !== OTHER; if (!$("otherWrap").hidden) $("fAssigneeLabel").focus(); });
 
@@ -351,6 +362,12 @@
       due: $("fDue").value || null, category: $("fCategory").value, customer: $("fCustomer").value.trim(),
       assignee: a && a !== OTHER ? a : null, assignee_label: a === OTHER ? $("fAssigneeLabel").value.trim() : ""
     };
+    if (state.ccReady && $("fCc") && !act) {
+      const cc = parseEmails($("fCc").value);
+      if (cc.bad.length) { $("fCc").focus(); return toast("Not a valid email: " + cc.bad.join(", ")); }
+      if (cc.ok.length > 10) { $("fCc").focus(); return toast("Up to 10 CC addresses per task."); }
+      row.cc_emails = cc.ok;
+    }
     $("saveBtn").disabled = true;
     const r = state.editing ? await sb.from("tasks").update(row).eq("id", state.editing) : await sb.from("tasks").insert(row);
     $("saveBtn").disabled = false;
@@ -363,20 +380,109 @@
     reload();
   });
   $("noteBtn").addEventListener("click", async () => {
-    const body = $("noteText").value.trim();
-    if (!state.editing || !body) return;
+    let body = $("noteText").value.trim();
+    if (!state.editing || (!body && !notePhotos.length)) return;
+    if (!body) body = "\u{1F4F7} Photo" + (notePhotos.length > 1 ? "s" : "");
     $("noteBtn").disabled = true;
-    const r = await sb.from("task_notes").insert({ task_id: state.editing, body });
-    $("noteBtn").disabled = false;
-    if (r.error) return fail("Couldn't post the message", r.error);
-    $("noteText").value = "";
-    toast("Message posted");
+    const btnText = $("noteBtn").textContent;
+    let paths = [];
+    try {
+      if (notePhotos.length) { $("noteBtn").textContent = "Uploading…"; paths = await uploadNotePhotos(state.editing); }
+      const row = { task_id: state.editing, body };
+      if (paths.length) row.photos = paths;
+      const r = await sb.from("task_notes").insert(row);
+      if (r.error) { removeNotePhotos(paths); throw r.error; }
+    } catch (err) {
+      $("noteBtn").disabled = false; $("noteBtn").textContent = btnText;
+      return fail("Couldn't post the message", err);
+    }
+    $("noteBtn").disabled = false; $("noteBtn").textContent = btnText;
+    $("noteText").value = ""; $("noteText").classList.remove("has-text");
+    resetNotePhotos();
+    toast(state.ccReady ? "Message posted · email sent to the team" : "Message posted");
     reload();
   });
   async function deleteNote(n) {
     const r = await sb.from("task_notes").delete().eq("id", n.id);
     if (r.error) return fail("Couldn't delete the note", r.error);
+    removeNotePhotos(n.photos);
     reload();
+  }
+
+  // ---------- CC emails ----------
+  function parseEmails(v) {
+    const parts = String(v || "").split(/[\s,;]+/).map(x => x.trim().replace(/^<|>$/g, "")).filter(Boolean);
+    const ok = [], bad = [];
+    for (const x of parts) { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)) bad.push(x); else if (!ok.some(y => y.toLowerCase() === x.toLowerCase())) ok.push(x.toLowerCase()); }
+    return { ok, bad };
+  }
+  function mailLine(t) {
+    const names = [...new Set([assigneeName(t), personName(t.created_by)].filter(Boolean))];
+    const cc = Array.isArray(t.cc_emails) ? t.cc_emails : [];
+    return "Email updates go to " + (names.join(", ") || "the team") + ", everyone in the discussion" + (cc.length ? " · CC: " + cc.join(", ") : "");
+  }
+
+  // ---------- Photos in the discussion (bucket "task-photos", up to 3 per message, compressed to ~100 KB) ----------
+  const PHOTO_BUCKET = "task-photos", MAX_NOTE_PHOTOS = 3, PHOTO_TARGET = 100 * 1024;
+  let notePhotos = [];
+  function photoUrl(p) { return sb.storage.from(PHOTO_BUCKET).getPublicUrl(p).data.publicUrl; }
+  function compressPhoto(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const sizes = [1280, 1024, 860, 720], qs = [0.72, 0.62, 0.52, 0.44]; let best = null;
+        const encode = (si, qi) => {
+          const k = Math.min(1, sizes[si] / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+          c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+          const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob((b) => {
+            if (!b) return best ? res(best) : rej(new Error("Could not read that photo."));
+            if (!best || b.size < best.size) best = b;
+            if (b.size <= PHOTO_TARGET) res(b);
+            else if (qi + 1 < qs.length) encode(si, qi + 1);
+            else if (si + 1 < sizes.length) encode(si + 1, 1);
+            else res(best);
+          }, "image/jpeg", qs[qi]);
+        };
+        encode(0, 0);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("That file is not a photo this browser can read.")); };
+      img.src = url;
+    });
+  }
+  function drawNotePhotos() {
+    const box = $("notePhotos"); if (!box) return;
+    box.hidden = !notePhotos.length;
+    box.replaceChildren(...notePhotos.map((p, i) => h("div", { class: "pthumb" }, h("img", { src: p.url, alt: "New photo " + (i + 1) }),
+      h("button", { type: "button", "aria-label": "Remove photo", text: "\u00D7", onclick: () => { URL.revokeObjectURL(p.url); notePhotos.splice(i, 1); drawNotePhotos(); } }))));
+    if ($("notePhotoBtn")) $("notePhotoBtn").disabled = notePhotos.length >= MAX_NOTE_PHOTOS;
+  }
+  function resetNotePhotos() { notePhotos.forEach(p => URL.revokeObjectURL(p.url)); notePhotos = []; drawNotePhotos(); }
+  async function uploadNotePhotos(taskId) {
+    const done = [];
+    try {
+      for (const p of notePhotos) {
+        const path = state.me + "/" + taskId + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "-" + p.blob.size + ".jpg";
+        const r = await sb.storage.from(PHOTO_BUCKET).upload(path, p.blob, { contentType: "image/jpeg", upsert: false });
+        if (r.error) throw r.error;
+        done.push(path);
+      }
+    } catch (err) { removeNotePhotos(done); throw err; }
+    return done;
+  }
+  function removeNotePhotos(paths) { if (Array.isArray(paths) && paths.length) sb.storage.from(PHOTO_BUCKET).remove(paths).then(() => {}, () => {}); }
+  if ($("notePhotoBtn")) {
+    $("notePhotoBtn").addEventListener("click", () => $("notePhotoInput").click());
+    $("notePhotoInput").addEventListener("change", async (e) => {
+      const files = [...e.target.files]; e.target.value = "";
+      const room = MAX_NOTE_PHOTOS - notePhotos.length;
+      if (files.length > room) toast("Up to " + MAX_NOTE_PHOTOS + " photos per message.");
+      for (const f of files.slice(0, room)) {
+        try { const blob = await compressPhoto(f); notePhotos.push({ blob, url: URL.createObjectURL(blob) }); drawNotePhotos(); }
+        catch (err) { toast(err.message || String(err)); }
+      }
+    });
   }
   async function moveTask(id, status) {
     const t = state.tasks.find(x => x.id === id);
@@ -461,7 +567,14 @@
     fillMemberSelects();
     $("me").replaceChildren(h("span", { class: "ini", style: "width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:700", text: initials(displayName(u.email)) }), h("span", { text: u.email }));
     $("gate").hidden = true;
+    // New columns from supabase/task-email.sql: only show CC / photos once the database has them
+    const [pc, pp2] = await Promise.all([sb.from("tasks").select("cc_emails").limit(1), sb.from("task_notes").select("photos").limit(1)]);
+    state.ccReady = !pc.error; state.photosReady = !pp2.error;
+    if ($("notePhotoBtn")) $("notePhotoBtn").hidden = !state.photosReady;
+    if ($("ccList")) $("ccList").replaceChildren(...state.members.map(x => h("option", { value: x.email })));
     await reload();
+    const want = new URLSearchParams(location.search).get("task");
+    if (want) { const t = state.tasks.find(x => x.id === want || codeOf(x) === want.toUpperCase()); if (t) openDrawer(t); history.replaceState(null, "", location.pathname); }
     if (m.error) notice("The task tables are not set up yet. Run supabase/tasks.sql once in the Supabase SQL Editor.");
     if (!channel) {
       channel = sb.channel("tasks-board")
