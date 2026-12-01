@@ -118,8 +118,7 @@ async function buildEmail(t, events, threadNotes) {
     ["Status", STATUS[t.status] || t.status],
     ["Priority", PRI[t.priority] || t.priority],
     ["Due", t.due ? fmtDate(t.due) : "No due date"],
-    ["Assigned to", assigneeOf(t)],
-    cc.length ? ["CC", cc.join(", ")] : null
+    ["Assigned to", assigneeOf(t)]
   ].filter(Boolean);
   const factRows = facts.map(([k, v]) => `<tr><td style="${FONT}font-size:13px;color:${C.muted};padding:3px 16px 3px 0;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="${FONT}font-size:13px;color:${C.ink};padding:3px 0">${esc(v)}</td></tr>`).join("");
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
