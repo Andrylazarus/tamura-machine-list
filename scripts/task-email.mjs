@@ -61,7 +61,7 @@ const photoUrl = (p) => `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${p.
 function changeLines(c) {
   const out = [];
   if (c.status) out.push(["Status", `${STATUS[c.status[0]] || c.status[0]} → ${STATUS[c.status[1]] || c.status[1]}`]);
-  if (c.priority) out.push(["Priority", `${PRI[c.priority[0]] || c.priority[0]} → ${PRI[c.priority[1]] || c.priority[1]}`]);
+  // Priority is not shown in emails: a priority change alone sends no email
   if (c.due) out.push(["Due date", `${fmtDate(c.due[0])} → ${fmtDate(c.due[1])}`]);
   if (c.assignee) out.push(["Assigned to", `${who(c.assignee[0])} → ${who(c.assignee[1])}`]);
   if (c.title) out.push(["Title", `${c.title[0]} → ${c.title[1]}`]);
@@ -116,7 +116,6 @@ async function buildEmail(t, events, threadNotes) {
   const subject = `[${code(t)}] ${t.title}`;
   const facts = [
     ["Status", STATUS[t.status] || t.status],
-    ["Priority", PRI[t.priority] || t.priority],
     ["Due", t.due ? fmtDate(t.due) : "No due date"],
     ["Assigned to", assigneeOf(t)]
   ].filter(Boolean);
