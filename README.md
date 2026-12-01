@@ -148,6 +148,10 @@ Setup, once:
 
 On a phone, the status can be changed from the task itself (the To do / In progress / Waiting / Done buttons), since dragging cards does not work on touch screens.
 
+### Daily Report ↔ Team Task
+
+When adding an activity in the Daily Report, choose **Write my own** or **From Team Task**. Picking a task fills in the customer, type of activity and problem, and the activity shows a `TSK-…` link in the list. Tick **Also add this to the ticket as an update** to post the activity in the task's discussion (the team gets the ticket email). Setup, once: run `supabase/daily-task-link.sql` in the Supabase SQL Editor; until then the option stays hidden.
+
 ### Daily task email (06:00)
 
 Every morning at 06:00 WIB, GitHub runs `scripts/daily-tasks.mjs` (`.github/workflows/daily-tasks.yml`). Each person with an approved account gets one email listing their **To do** and **In progress** tasks. Tasks due within 2 days, or overdue, are flagged at the top. People with no open tasks get no email. A task assigned to someone without a login goes to the person who created it. GitHub's own timer is unreliable, so Supabase starts the job at 06:00 sharp. Set it up once with `supabase/daily-email-cron.sql`, using a GitHub fine-grained token for this repository with **Actions: Read and write**. GitHub's timer still runs at about 06:20 as a backup, and the job never sends the daily email twice on the same day.

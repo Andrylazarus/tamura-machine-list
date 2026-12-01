@@ -97,6 +97,7 @@
       if (isAct(t)) return false;
       if (state.cat && t.category !== state.cat) return false;
       if (state.pri && t.priority !== state.pri) return false;
+      if (state.st && !isAct(t) && (state.st === "open" ? t.status === "done" : t.status !== state.st)) return false;
       if (state.who === "none" && (t.assignee || t.assignee_label)) return false;
       if (state.who && state.who !== "none" && t.assignee !== state.who) return false;
       if (state.quick === "open" && t.status === "done") return false;
@@ -545,6 +546,14 @@
   $("fWho").addEventListener("change", (e) => { state.who = e.target.value; render(); });
   $("fCat").addEventListener("change", (e) => { state.cat = e.target.value; render(); });
   $("fPri").addEventListener("change", (e) => { state.pri = e.target.value; render(); });
+  if ($("fSt")) {
+    for (const st of STATUSES) $("fSt").append(h("option", { value: st.id, text: st.label }));
+    $("fSt").addEventListener("change", (e) => {
+      state.st = e.target.value;
+      if (STATUSES.some(x => x.id === state.st)) state.lane = state.st;   // phone: jump to that status tab
+      render();
+    });
+  }
   document.querySelectorAll("[data-quick]").forEach(b => b.addEventListener("click", () => { state.quick = state.quick === b.dataset.quick ? "" : b.dataset.quick; render(); }));
   function setView(v) { state.view = v; document.querySelectorAll("[data-view]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.view === v))); }
   document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { setView(b.dataset.view); try { localStorage.setItem("ttb-view", state.view); } catch (_) {} render(); }));

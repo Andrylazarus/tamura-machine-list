@@ -99,7 +99,8 @@
       customer: r.customer || "", location: r.location || "", type: r.activity_type || "", machine: r.machine || "",
       problem: r.problem || "", description: r.description || "", status: ST_LABEL[r.status] ? r.status : "done", next: r.next_action || "",
       by: r.created_by || "", updatedAt: r.updated_at, kind: r.report_kind === "week" ? "week" : "day",
-      photos: Array.isArray(r.photos) ? r.photos.filter(function (p) { return typeof p === "string"; }) : [] };
+      photos: Array.isArray(r.photos) ? r.photos.filter(function (p) { return typeof p === "string"; }) : [],
+      taskId: r.task_id || "" };
   }
   // A weekly entry covers Monday (its date) to Sunday; it shows when that week overlaps the period
   function weekEnd(m) { return iso(addDays(parse(m.date), 6)); }
@@ -107,7 +108,92 @@
   function weekText(d, long) { var a = parse(d), e = addDays(a, 6), o = { day: "numeric", month: "short" }; return a.toLocaleDateString("en-GB", long ? { weekday: "short", day: "numeric", month: "short" } : o) + " – " + e.toLocaleDateString("en-GB", long ? { weekday: "short", day: "numeric", month: "short", year: "numeric" } : o); }
   function sortKey(m) { return m.date + (m.kind === "week" ? "W" : ""); }
   // Names for the Engineer column, and customers / machines from the Machine List as suggestions
+  // ---------- link an activity to a Team Task (needs supabase/daily-task-link.sql) ----------
+  state.tasks = []; state.taskLink = false;
+  var TASK_TYPE = { "Calibration": "Calibration", "Training": "Training", "Machine programming": "Programming", "Repair / troubleshooting": "Troubleshooting", "Customer visit": "Service / repair", "Admin": "Office work", "Report": "Office work" };
+  function taskCode(t) { return "TSK-" + String(t.num || 0).padStart(3, "0"); }
+  function taskById(id) { for (var i = 0; i < state.tasks.length; i++) if (state.tasks[i].id === id) return state.tasks[i]; return null; }
+  function loadTasks() {
+    return Promise.all([
+      sb.from("daily_reports").select("task_id").limit(1),
+      sb.from("tasks").select("id,num,title,details,customer,category,status,assignee,kind").eq("kind", "task").order("num", { ascending: false }).range(0, 1999)
+    ]).then(function (r) {
+      state.taskLink = !r[0].error && !r[1].error;
+      state.tasks = r[1].error ? [] : (r[1].data || []);
+      $("e_tlinkSet").hidden = !state.taskLink;
+      if (state.docs && state.docs.size) render();
+    }, function () { state.taskLink = false; });
+  }
+  function taskOptions(engineer, current) {
+    var open = state.tasks.filter(function (t) { return t.status !== "done" || t.id === current; });
+    var mine = open.filter(function (t) { return t.assignee === engineer; }), rest = open.filter(function (t) { return t.assignee !== engineer; });
+    var opt = function (t) { return '<option value="' + esc(t.id) + '">' + esc(taskCode(t) + " · " + t.title + (t.customer ? " — " + t.customer : "") + (t.status === "done" ? " (done)" : "")) + '</option>'; };
+    return '<option value="">Choose a Team Task…</option>' +
+      (mine.length ? '<optgroup label="Assigned to ' + esc(engineer === (state.user && state.user.id) ? "me" : who(engineer)) + '">' + mine.map(opt).join("") + '</optgroup>' : '') +
+      (rest.length ? '<optgroup label="Other open tasks">' + rest.map(opt).join("") + '</optgroup>' : '') +
+      (!open.length ? '<option value="" disabled>No open tasks</option>' : '');
+  }
+  function tlinkHtml() {
+    return '<div class="tlink-seg" role="radiogroup" aria-label="Activity source">' +
+        '<button type="button" role="radio" data-tm="own" aria-checked="true"><b>Write my own</b><small>Activity not in Team Task</small></button>' +
+        '<button type="button" role="radio" data-tm="task" aria-checked="false"><b>From Team Task</b><small>Link it to a ticket</small></button></div>' +
+      '<select data-x="task" aria-label="Team Task" hidden></select>' +
+      '<label class="tlink-post" hidden><input type="checkbox" data-x="post"> Also add this to the ticket as an update (the team gets an email)</label>';
+  }
+  function engineerNow() { return isAdmin() && $("e_by").value ? $("e_by").value : (editing ? editing.by : state.user.id); }
+  function setupTlink(box, taskId, enabled) {
+    box.innerHTML = tlinkHtml();
+    var sel = box.querySelector("[data-x=task]");
+    sel.innerHTML = taskOptions(engineerNow(), taskId);
+    setTlinkMode(box, taskId ? "task" : "own");
+    sel.value = taskId || "";
+    box.querySelectorAll("button,select,input").forEach(function (el) { el.disabled = !enabled; });
+  }
+  function setTlinkMode(box, mode) {
+    box.querySelectorAll("[data-tm]").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.tm === mode)); });
+    box.querySelector("[data-x=task]").hidden = mode !== "task";
+    box.querySelector(".tlink-post").hidden = mode !== "task";
+    box.dataset.mode = mode;
+  }
+  function tlinkValue(box) { return box && box.dataset.mode === "task" ? box.querySelector("[data-x=task]").value : ""; }
+  // Picking a task fills customer, type and problem (only fields that are still empty, except customer)
+  function fillFromTask(box, t) {
+    var x = box.closest(".xact"), f = function (k) { return x ? x.querySelector("[data-x=" + k + "]") : $("e_" + k); };
+    if (t.customer) { f("customer").value = t.customer; if (!x) machineList(); }
+    if (!f("type").value && TASK_TYPE[t.category]) f("type").value = TASK_TYPE[t.category];
+    if (!f("problem").value && t.details) f("problem").value = t.details.slice(0, 2000);
+    var d = f("description"); if (d && !d.value) d.placeholder = "What did you do on " + taskCode(t) + " (" + t.title + ")?";
+  }
+  $("editForm").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-tm]"); if (!b || b.disabled) return;
+    var box = b.closest("[data-x=tlink]"); setTlinkMode(box, b.dataset.tm);
+    if (b.dataset.tm === "task") setTimeout(function () { box.querySelector("[data-x=task]").focus(); }, 30);
+  });
+  $("editForm").addEventListener("change", function (e) {
+    if (e.target.matches("[data-x=task]")) { var t = taskById(e.target.value); if (t) fillFromTask(e.target.closest("[data-x=tlink]"), t); }
+  });
+  $("e_by").addEventListener("change", function () {
+    document.querySelectorAll("#dlgEdit [data-x=tlink]").forEach(function (box) {
+      var sel = box.querySelector("[data-x=task]"); if (!sel) return; var v = sel.value; sel.innerHTML = taskOptions(engineerNow(), v); sel.value = v;
+    });
+  });
+  // After saving: post the activity to the linked ticket's discussion when asked (task_notes → ticket email)
+  function postToTickets(saved, posts) {
+    var notes = [];
+    saved.forEach(function (r, i) {
+      if (!posts[i] || !r.task_id) return;
+      var st = ST_LABEL[r.status] || "";
+      var head = (r.report_kind === "week" ? "Weekly report, " + weekText(r.report_date) : "Daily report, " + fmtShort(r.report_date)) +
+        (r.created_by && state.user && r.created_by !== state.user.id ? " (" + who(r.created_by) + ")" : "") + (st ? " · " + st : "");
+      var body = head + "\n" + (r.problem ? "Problem: " + r.problem + "\n" : "") + r.description + (r.next_action ? "\nNext action: " + r.next_action : "");
+      notes.push({ task_id: r.task_id, body: body.slice(0, 2000) });
+    });
+    if (!notes.length) return Promise.resolve(0);
+    return sb.from("task_notes").insert(notes).then(function (res) { if (res.error) { toast("Saved, but could not add it to the ticket: " + errText(res.error)); return -1; } return notes.length; });
+  }
+
   function loadLookups() {
+    loadTasks();
     sb.rpc("people").then(function (pp) {
       if (!pp.error) return (pp.data || []).map(function (u) { return { id: u.id, name: u.name }; });
       // people() comes with supabase/permissions.sql; without it, take the names from the task board's member list
@@ -219,7 +305,7 @@
   function rowHtml(m) {
     var time = m.start ? m.start + (m.end ? "–" + m.end : "") : "", h = fmtHours(hours(m)), dash = '<span class="muted">—</span>';
     return '<tr class="row" data-id="' + esc(m._id) + '" tabindex="0">' +
-      '<td class="c-kind">' + (m.type ? '<span class="kind">' + esc(m.type) + '</span>' : dash) + '</td>' +
+      '<td class="c-kind">' + (m.type ? '<span class="kind">' + esc(m.type) + '</span>' : dash) + (function (t) { return t ? '<a class="tsk-link" href="../tasks/?task=' + encodeURIComponent(t.id) + '" title="' + esc(t.title) + '">' + esc(taskCode(t)) + '</a>' : ''; })(m.taskId && taskById(m.taskId)) + '</td>' +
       '<td data-l="Date" class="nw">' + (m.kind === "week" ? '<span class="pill wk">Weekly</span><div class="sub">' + esc(weekText(m.date)) + '</div>' : esc(fmtShort(m.date))) + '</td>' +
       '<td data-l="Engineer" class="nw">' + esc(who(m.by)) + '</td>' +
       '<td data-l="Time" class="nw mono">' + esc(time) + (h ? '<div class="sub">' + h + '</div>' : '') + '</td>' +
@@ -315,6 +401,7 @@
   function rowAction(e) {
     var gr = e.target.closest("tr.grp");
     if (gr) { var id = gr.dataset.g; if (state.shut.has(id)) state.shut.delete(id); else state.shut.add(id); render(); return; }
+    if (e.target.closest("a.tsk-link")) return;
     var tr = e.target.closest("tr[data-id]"); if (tr) openEdit(tr.dataset.id);
   }
   $("rows").addEventListener("click", rowAction);
@@ -363,6 +450,8 @@
     $("kindSeg").hidden = !!m; setKind(m ? m.kind : state.view);
     if (m && m.kind === "week") $("editTitle").textContent = (isAdmin() || m.by !== state.user.id ? who(m.by) + " · " : "") + "Week " + weekText(m.date);
     fillEngineers(m); photoField($("e_photos"), m ? m.photos : [], ok);
+    $("e_description").placeholder = "e.g. Replaced projection lamp, ran calibration, result OK";
+    if (state.taskLink) setupTlink(document.querySelector("#e_tlinkSet [data-x=tlink]"), m ? m.taskId : "", ok);
     $("extraActs").innerHTML = ""; $("moreActs").hidden = !!m; syncSaveLabel();
     $("delArea").innerHTML = (m && ok) ? '<button class="btn danger" type="button" id="btnDel">Delete</button>' : '';
     $("dlgEdit").showModal();
@@ -404,6 +493,7 @@
     el.innerHTML =
       '<div class="xact-head"><strong class="xact-n"></strong><button class="x" type="button" data-x="del" aria-label="Remove this activity" title="Remove this activity">×</button></div>' +
       '<fieldset>' +
+        (state.taskLink ? '<div class="wide tlink" data-x="tlink"></div>' : '') +
         '<label>Start<input type="time" data-x="start" value="' + esc(val("[data-x=end]", "e_end")) + '"></label>' +
         '<label>End<input type="time" data-x="end"></label>' +
         '<label>Customer<input data-x="customer" list="custList" autocomplete="off" maxlength="160" value="' + esc(val("[data-x=customer]", "e_customer")) + '"></label>' +
@@ -417,6 +507,7 @@
         '<div class="wide photofield" data-x="photos"></div>' +
       '</fieldset>';
     $("extraActs").appendChild(el); photoField(el.querySelector("[data-x=photos]"), [], true); syncSaveLabel();
+    if (state.taskLink) setupTlink(el.querySelector("[data-x=tlink]"), "", true);
     el.scrollIntoView({ block: "nearest", behavior: "smooth" });
     setTimeout(function () { el.querySelector("[data-x=machine]").focus(); }, 60);
   });
@@ -438,6 +529,8 @@
     var v = function (id) { return $("e_" + id).value.trim(); }, wk = kind === "week";
     if (!wk && !v("date")) { toast("Choose the date."); return; }
     if (wk && !$("e_week").value) { toast("Choose the week."); return; }
+    var mainLink = document.querySelector("#e_tlinkSet [data-x=tlink]");
+    if (state.taskLink && mainLink.dataset.mode === "task" && !tlinkValue(mainLink)) { toast("Choose the Team Task, or pick Write my own."); mainLink.querySelector("[data-x=task]").focus(); return; }
     if (!v("description")) { toast("Write what was done."); return; }
     var row = { report_date: wk ? $("e_week").value : v("date"), start_time: wk ? null : v("start") || null, end_time: wk ? null : v("end") || null, customer: v("customer"), location: v("location"), machine: v("machine"),
                 activity_type: v("type"), status: v("status") || "done", description: v("description"), next_action: v("next") };
@@ -447,17 +540,27 @@
     // An admin's choice of engineer; sent only when it is someone else (or changed), so own entries work as before
     var byPick = isAdmin() && $("e_by").value ? $("e_by").value : "";
     if (byPick && (editing ? byPick !== editing.by : byPick !== state.user.id)) row.created_by = byPick;
+    var posts = [false];
+    if (state.taskLink) {
+      var tid = tlinkValue(mainLink);
+      if (tid || (editing && editing.taskId)) row.task_id = tid || null;
+      posts[0] = !!tid && mainLink.querySelector("[data-x=post]").checked;
+    }
     var rowsToAdd = [row];
     if (!editing) {
       var blocks = $("extraActs").querySelectorAll(".xact");
       for (var i = 0; i < blocks.length; i++) {
         var x = function (k) { return blocks[i].querySelector("[data-x=" + k + "]").value.trim(); };
+        var xl = blocks[i].querySelector("[data-x=tlink]");
+        if (xl && xl.dataset.mode === "task" && !tlinkValue(xl)) { toast("Choose the Team Task for activity " + (i + 2) + ", or pick Write my own."); xl.querySelector("[data-x=task]").focus(); return; }
         if (!x("description")) { toast("Write what was done for activity " + (i + 2) + ", or remove it."); blocks[i].querySelector("[data-x=description]").focus(); return; }
         var extra = { report_date: row.report_date, start_time: wk ? null : x("start") || null, end_time: wk ? null : x("end") || null, customer: x("customer"), location: x("location"), machine: x("machine"),
                          activity_type: x("type"), status: x("status") || "done", description: x("description"), next_action: x("next") };
         if (x("problem")) extra.problem = x("problem");
         if (wk) extra.report_kind = "week";
         if (row.created_by) extra.created_by = row.created_by;
+        if (xl && tlinkValue(xl)) extra.task_id = tlinkValue(xl);
+        posts.push(!!(xl && tlinkValue(xl) && xl.querySelector("[data-x=post]").checked));
         rowsToAdd.push(extra);
       }
     }
@@ -485,8 +588,10 @@
       var b = bounds(), list = res.data || [], inside = true;
       list.forEach(function (r) { var o = fromRow(r); if (inRange(o, b)) state.docs.set(o._id, o); else { state.docs.delete(o._id); inside = false; } });
       render(); todayBar(); $("dlgEdit").close();
-      toast(!inside ? "Saved. It is outside the period shown, so change the period to see it."
-                    : editing ? "Activity updated" : list.length > 1 ? list.length + " activities added" : "Activity added");
+      var msgText = !inside ? "Saved. It is outside the period shown, so change the period to see it."
+                    : editing ? "Activity updated" : list.length > 1 ? list.length + " activities added" : "Activity added";
+      toast(msgText);
+      return postToTickets(list, posts).then(function (n) { if (n > 0) toast(msgText + " · added to the ticket" + (n > 1 ? "s" : "")); });
     }).catch(function (err) {
       removePhotos(uploaded);
       toast("Could not save: " + photoErr(err));

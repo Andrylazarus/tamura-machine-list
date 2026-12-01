@@ -433,3 +433,18 @@ table.daily .c-problem .desc{margin-top:0;color:var(--bad)}
   table.daily tr.row .c-problem{grid-column:1/-1;order:-2}
   table.daily tr.row .c-problem:empty{display:none}
 }
+/* Daily Report: link an activity to a Team Task */
+.tlink{display:grid;gap:8px}
+.tlink-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tlink-seg button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:8px 12px;cursor:pointer}
+.tlink-seg button b{font-size:14px}
+.tlink-seg button small{font-size:12px;color:var(--muted)}
+.tlink-seg button[aria-checked="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent)}
+.tlink-seg button[aria-checked="true"] b{color:var(--accent)}
+.tlink select{width:100%}
+.tlink-post{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-size:13px;color:var(--ink-2,var(--muted));font-weight:400}
+.tlink-post[hidden]{display:none!important}
+.tlink-post input{width:18px;height:18px;min-height:0;margin:0;padding:0;border:0;box-shadow:none;flex:none;accent-color:var(--accent)}
+.tsk-link{display:inline-block;margin:4px 0 0 6px;font:600 11px/1.6 "IBM Plex Mono",monospace;color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 6px;text-decoration:none}
+.tsk-link:hover{text-decoration:underline}
+.xact .tlink{margin-bottom:4px}
