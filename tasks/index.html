@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="board.css?v=20261201b">
+<link rel="stylesheet" href="board.css?v=20261201d">
 </head>
 <body data-page="tasks">
 <div class="gate" id="gate">
@@ -134,10 +134,9 @@
       <input class="field" id="fCustomer" maxlength="120" list="customerList" placeholder="Required, e.g. PT Polytron" required>
     </label>
     <datalist id="customerList"></datalist>
-    <label class="f" id="ccWrap" hidden>CC email <span class="hint">(optional, they get every update by email, like a ticket)</span>
-      <input class="field" id="fCc" type="text" inputmode="email" autocomplete="off" list="ccList" placeholder="e.g. supervisor@tamura.co.id, customer@pt-abc.com">
-    </label>
-    <datalist id="ccList"></datalist>
+    <div class="f" id="ccWrap" hidden>CC <span class="hint">(optional, tap to select; they get every update by email)</span>
+      <div class="cc-pick" id="ccPick" role="group" aria-label="CC"></div>
+    </div>
 
     <section class="follow" id="followSec">
       <h3>Discussion <span class="thread-n" id="threadCount"></span></h3>
@@ -171,6 +170,6 @@
 <button class="fab" id="fab" type="button" aria-label="New task">+ New task</button>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="board.js?v=20261201c"></script>
+<script src="board.js?v=20261201d"></script>
 </body>
 </html>

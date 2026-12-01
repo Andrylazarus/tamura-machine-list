@@ -281,7 +281,7 @@
     else if (t && t.assignee_label) { $("fAssignee").value = OTHER; }
     else $("fAssignee").value = t ? "" : (state.me || "");
     $("fAssigneeLabel").value = t ? t.assignee_label : "";
-    if ($("fCc")) { $("ccWrap").hidden = !state.ccReady || (t ? isAct(t) : PAGE === "schedule"); $("fCc").value = t && Array.isArray(t.cc_emails) ? t.cc_emails.join(", ") : ""; }
+    if ($("ccPick")) { $("ccWrap").hidden = !state.ccReady || (t ? isAct(t) : PAGE === "schedule"); drawCcPick(t && Array.isArray(t.cc_emails) ? t.cc_emails : []); }
     resetNotePhotos();
     $("otherWrap").hidden = $("fAssignee").value !== OTHER;
     $("followSec").hidden = !t;
@@ -367,11 +367,10 @@
       due: $("fDue").value || null, category: $("fCategory").value, customer: $("fCustomer").value.trim(),
       assignee: a && a !== OTHER ? a : null, assignee_label: a === OTHER ? $("fAssigneeLabel").value.trim() : ""
     };
-    if (state.ccReady && $("fCc") && !act) {
-      const cc = parseEmails($("fCc").value);
-      if (cc.bad.length) { $("fCc").focus(); return toast("Not a valid email: " + cc.bad.join(", ")); }
-      if (cc.ok.length > 10) { $("fCc").focus(); return toast("Up to 10 CC addresses per task."); }
-      row.cc_emails = cc.ok;
+    if (state.ccReady && $("ccPick") && !act) {
+      const allowed = new Set(ccOptions().map(o => o.email));
+      row.cc_emails = [...ccSelected].filter(e => allowed.has(e));
+      if (row.cc_emails.length > 10) return toast("Up to 10 CC per task.");
     }
     $("saveBtn").disabled = true;
     const r = state.editing ? await sb.from("tasks").update(row).eq("id", state.editing) : await sb.from("tasks").insert(row);
@@ -415,6 +414,30 @@
   }
 
   // ---------- CC emails ----------
+  // CC can only be chosen from registered accounts plus these addresses
+  const EXTRA_CC = ["suwito@tamuratrade.com"];
+  let ccSelected = new Set();
+  function ccOptions() {
+    const seen = new Set(), out = [];
+    for (const m of state.members) {
+      const e = (m.email || "").toLowerCase();
+      if (e && !seen.has(e)) { seen.add(e); out.push({ email: e, name: personName(m.id) || e }); }
+    }
+    for (const e of EXTRA_CC) if (!seen.has(e)) { seen.add(e); out.push({ email: e, name: e.split("@")[0].replace(/^./, c => c.toUpperCase()) }); }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+  function drawCcPick(selected) {
+    const box = $("ccPick"); if (!box) return;
+    const opts = ccOptions(), allowed = new Set(opts.map(o => o.email));
+    ccSelected = new Set((selected || []).map(e => String(e).toLowerCase()).filter(e => allowed.has(e)));
+    box.replaceChildren(...opts.map(o => h("button", { type: "button", class: "cc-opt", "aria-pressed": String(ccSelected.has(o.email)), title: o.email,
+      onclick: (e) => {
+        const on = !ccSelected.has(o.email);
+        if (on && ccSelected.size >= 10) return toast("Up to 10 CC per task.");
+        on ? ccSelected.add(o.email) : ccSelected.delete(o.email);
+        e.currentTarget.setAttribute("aria-pressed", String(on));
+      } }, h("span", { class: "cc-name", text: o.name }), h("span", { class: "cc-mail", text: o.email }))));
+  }
   function parseEmails(v) {
     const parts = String(v || "").split(/[\s,;]+/).map(x => x.trim().replace(/^<|>$/g, "")).filter(Boolean);
     const ok = [], bad = [];
@@ -576,7 +599,6 @@
     const [pc, pp2] = await Promise.all([sb.from("tasks").select("cc_emails").limit(1), sb.from("task_notes").select("photos").limit(1)]);
     state.ccReady = !pc.error; state.photosReady = !pp2.error;
     if ($("notePhotoBtn")) $("notePhotoBtn").hidden = !state.photosReady;
-    if ($("ccList")) $("ccList").replaceChildren(...state.members.map(x => h("option", { value: x.email })));
     await reload();
     const want = new URLSearchParams(location.search).get("task");
     if (want) { const t = state.tasks.find(x => x.id === want || codeOf(x) === want.toUpperCase()); if (t) openDrawer(t); history.replaceState(null, "", location.pathname); }

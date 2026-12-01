@@ -349,3 +349,9 @@ div.stat { cursor: default; }
   .meta-line { padding-bottom: 8px; }
 }
 .req { color: var(--crit); }
+.cc-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cc-opt { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); text-align: left; cursor: pointer; max-width: 100%; }
+.cc-opt .cc-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+.cc-opt .cc-mail { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.cc-opt[aria-pressed="true"] { border-color: var(--accent); background: var(--lane); box-shadow: inset 0 0 0 1px var(--accent); }
+.cc-opt[aria-pressed="true"] .cc-name::before { content: "\2713  "; color: var(--accent); }
