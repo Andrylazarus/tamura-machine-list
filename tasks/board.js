@@ -399,12 +399,12 @@
       if (r.error) { removeNotePhotos(paths); throw r.error; }
     } catch (err) {
       $("noteBtn").disabled = false; $("noteBtn").textContent = btnText;
-      return fail("Couldn't post the message", err);
+      return fail("Couldn't update the ticket", err);
     }
     $("noteBtn").disabled = false; $("noteBtn").textContent = btnText;
     $("noteText").value = ""; $("noteText").classList.remove("has-text");
     resetNotePhotos();
-    toast(state.ccReady ? "Message posted · email sent to the team" : "Message posted");
+    toast(state.ccReady ? "Ticket updated · email sent to the team" : "Ticket updated");
     reload();
   });
   async function deleteNote(n) {

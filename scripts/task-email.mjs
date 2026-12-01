@@ -101,10 +101,10 @@ async function buildEmail(t, events, threadNotes) {
         } catch (_) { /* fall back to the public link */ }
         imgs += `<a href="${esc(url)}" style="display:inline-block;margin:10px 8px 0 0"><img src="${esc(src)}" alt="Photo ${i + 1}" width="240" style="width:240px;max-width:100%;height:auto;border:1px solid ${C.line};display:block"></a>`;
       }
-      blocks.push(p(`<b>${esc(nameOf(n.created_by))}</b> wrote:`) +
+      blocks.push(p(`<b>${esc(nameOf(n.created_by))}</b> updated:`) +
         `<div style="margin:6px 0 4px;padding:2px 0 2px 14px;border-left:3px solid ${C.line};${FONT}font-size:14px;line-height:1.55;color:${C.ink};white-space:pre-wrap">${esc(n.body)}</div>` +
         (imgs ? `<div>${imgs}</div>` : ""));
-      textParts.push(`${nameOf(n.created_by)} wrote (${when}):\n${n.body}${photos.length ? `\n[${photos.length} photo(s): ${photos.map(photoUrl).join(" ")}]` : ""}`);
+      textParts.push(`${nameOf(n.created_by)} updated (${when}):\n${n.body}${photos.length ? `\n[${photos.length} photo(s): ${photos.map(photoUrl).join(" ")}]` : ""}`);
     }
   }
   if (!blocks.length) return null;
