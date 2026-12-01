@@ -68,96 +68,78 @@ function changeLines(c) {
   return out;
 }
 
-const FONT = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
-const C = { ink: "#14213d", muted: "#6b7689", line: "#e4e8ef", bg: "#f2f4f7", navy: "#0f2747", accent: "#1f56c9", soft: "#eef3fd" };
-const PRI_COLOR = { high: "#c2412d", medium: "#b7791f", low: "#1d8a5b" };
-const STATUS_COLOR = { todo: "#5d6b7e", progress: "#1f56c9", waiting: "#b7791f", done: "#1d8a5b" };
+const FONT = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
+const C = { ink: "#1a1f2b", muted: "#6b7280", line: "#e5e7eb", accent: "#1f56c9" };
 
 async function buildEmail(t, events, threadNotes) {
   const attachments = [];
   const blocks = [];
   const textParts = [];
+  const p = (html, extra = "") => `<p style="margin:0 0 6px;${FONT}font-size:14px;line-height:1.55;color:${C.ink};${extra}">${html}</p>`;
   for (const ev of events) {
-    const actor = ev.actor ? nameOf(ev.actor) : "Someone";
+    const actor = esc(ev.actor ? nameOf(ev.actor) : "Someone");
     const when = fmtTime(ev.created_at);
     if (ev.event === "created") {
-      blocks.push(`<div style="${FONT}font-size:14px;color:${C.ink};padding:12px 14px;background:${C.soft};border-left:3px solid ${C.accent}"><b>${esc(actor)}</b> created this task <span style="color:${C.muted};font-size:12px">· ${esc(when)}</span></div>`);
-      textParts.push(`${actor} created this task (${when})`);
+      blocks.push(p(`<b>${actor}</b> created this task.`));
+      textParts.push(`${nameOf(ev.actor)} created this task (${when}).`);
     } else if (ev.event === "updated") {
       const lines = changeLines(ev.changes || {});
       if (!lines.length) continue;
-      blocks.push(`<div style="${FONT}font-size:14px;color:${C.ink};padding:12px 14px;background:${C.soft};border-left:3px solid ${C.accent}"><b>${esc(actor)}</b> updated the task <span style="color:${C.muted};font-size:12px">· ${esc(when)}</span>
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:6px">${lines.map(([k, v]) => `<tr><td style="${FONT}font-size:13px;color:${C.muted};padding:2px 12px 2px 0;white-space:nowrap">${esc(k)}</td><td style="${FONT}font-size:13px;color:${C.ink};font-weight:600">${esc(v)}</td></tr>`).join("")}</table></div>`);
-      textParts.push(`${actor} updated the task (${when})\n` + lines.map(([k, v]) => `  ${k}: ${v}`).join("\n"));
+      blocks.push(p(`<b>${actor}</b> updated the task:`) +
+        lines.map(([k, v]) => p(`${esc(k)}: <b>${esc(v)}</b>`, `padding-left:12px;color:${C.ink}`)).join(""));
+      textParts.push(`${nameOf(ev.actor)} updated the task:\n` + lines.map(([k, v]) => `  ${k}: ${v}`).join("\n"));
     } else if (ev.event === "note") {
       const n = threadNotes.find((x) => x.id === ev.note_id);
       if (!n) continue;   // message was deleted before the email went out
-      const photos = Array.isArray(n.photos) ? n.photos.filter((p) => typeof p === "string") : [];
+      const photos = Array.isArray(n.photos) ? n.photos.filter((x) => typeof x === "string") : [];
       let imgs = "";
-      for (const [i, p] of photos.entries()) {
-        const url = photoUrl(p);
+      for (const [i, ph] of photos.entries()) {
+        const url = photoUrl(ph);
         let src = url;
         try {
           const r = await fetch(url);
           if (r.ok) { const cid = `n${n.id.slice(0, 8)}-${i}@${DOMAIN}`; attachments.push({ filename: `photo-${i + 1}.jpg`, content: Buffer.from(await r.arrayBuffer()), cid, contentType: "image/jpeg" }); src = `cid:${cid}`; }
         } catch (_) { /* fall back to the public link */ }
-        imgs += `<a href="${esc(url)}" style="display:inline-block;margin:8px 8px 0 0"><img src="${esc(src)}" alt="Photo ${i + 1}" width="260" style="width:260px;max-width:100%;height:auto;border-radius:6px;border:1px solid ${C.line};display:block"></a>`;
+        imgs += `<a href="${esc(url)}" style="display:inline-block;margin:10px 8px 0 0"><img src="${esc(src)}" alt="Photo ${i + 1}" width="240" style="width:240px;max-width:100%;height:auto;border:1px solid ${C.line};display:block"></a>`;
       }
-      blocks.push(`<div style="${FONT}padding:12px 14px;border:1px solid ${C.line};border-radius:6px;background:#ffffff">
-<div style="font-size:12.5px;color:${C.muted}"><b style="color:${C.ink}">${esc(nameOf(n.created_by))}</b> wrote in the discussion · ${esc(fmtTime(n.created_at))}</div>
-<div style="font-size:14px;color:${C.ink};padding-top:6px;white-space:pre-wrap;line-height:1.5">${esc(n.body)}</div>${imgs ? `<div>${imgs}</div>` : ""}</div>`);
-      textParts.push(`${nameOf(n.created_by)} wrote (${fmtTime(n.created_at)}):\n${n.body}${photos.length ? `\n[${photos.length} photo(s): ${photos.map(photoUrl).join(" ")}]` : ""}`);
+      blocks.push(p(`<b>${esc(nameOf(n.created_by))}</b> wrote:`) +
+        `<div style="margin:6px 0 4px;padding:2px 0 2px 14px;border-left:3px solid ${C.line};${FONT}font-size:14px;line-height:1.55;color:${C.ink};white-space:pre-wrap">${esc(n.body)}</div>` +
+        (imgs ? `<div>${imgs}</div>` : ""));
+      textParts.push(`${nameOf(n.created_by)} wrote (${when}):\n${n.body}${photos.length ? `\n[${photos.length} photo(s): ${photos.map(photoUrl).join(" ")}]` : ""}`);
     }
   }
   if (!blocks.length) return null;
 
-  const newNoteIds = new Set(events.filter((e) => e.event === "note").map((e) => e.note_id));
-  const earlier = threadNotes.filter((n) => !newNoteIds.has(n.id)).slice(-4);
-  const history = earlier.length ? `<tr><td style="padding:22px 28px 0;${FONT}">
-<div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:${C.muted};padding-bottom:8px">Earlier in the discussion</div>
-${earlier.map((n) => `<div style="padding:8px 0;border-top:1px solid ${C.line};font-size:13px;color:${C.ink}"><span style="color:${C.muted}">${esc(nameOf(n.created_by))} · ${esc(fmtTime(n.created_at))}</span><br><span style="white-space:pre-wrap">${esc(n.body.length > 300 ? n.body.slice(0, 300) + "…" : n.body)}</span>${(n.photos || []).length ? ` <span style="color:${C.muted}">📷 ${(n.photos || []).length}</span>` : ""}</div>`).join("")}
-</td></tr>` : "";
-
   const link = `${BOARD_URL}?task=${encodeURIComponent(t.id)}`;
   const cc = (t.cc_emails || []).filter(isEmail);
-  const row = (k, v, color) => `<tr><td style="${FONT}font-size:12.5px;color:${C.muted};padding:5px 14px 5px 0;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="${FONT}font-size:13.5px;color:${color || C.ink};font-weight:600;padding:5px 0">${esc(v)}</td></tr>`;
-  const kind = events.some((e) => e.event === "created") ? "New task" : events.some((e) => e.event === "note") ? "New message" : "Task updated";
   const subject = `[${code(t)}] ${t.title}`;
+  const facts = [
+    ["Status", STATUS[t.status] || t.status],
+    ["Priority", PRI[t.priority] || t.priority],
+    ["Due", t.due ? fmtDate(t.due) : "No due date"],
+    ["Assigned to", assigneeOf(t)],
+    t.customer ? ["Customer", t.customer] : null,
+    cc.length ? ["CC", cc.join(", ")] : null
+  ].filter(Boolean);
+  const factRows = facts.map(([k, v]) => `<tr><td style="${FONT}font-size:13px;color:${C.muted};padding:3px 16px 3px 0;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="${FONT}font-size:13px;color:${C.ink};padding:3px 0">${esc(v)}</td></tr>`).join("");
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
-<body style="margin:0;padding:0;background:${C.bg}">
-<div style="display:none;max-height:0;overflow:hidden">${esc(kind + " · " + textParts[0].slice(0, 120))}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.bg}" style="background:${C.bg}"><tr><td align="center" style="padding:20px 10px">
-<table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px;background:#ffffff;border:1px solid ${C.line};border-radius:8px;overflow:hidden">
-  <tr><td bgcolor="${C.navy}" style="background:${C.navy};padding:18px 28px;${FONT}">
-    <div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#9fb3d1">PT. Tamura Trade Indonesia · Team Task · ${esc(kind)}</div>
-    <div style="font-size:12px;color:#c9d5e8;padding-top:8px;font-family:Consolas,Menlo,monospace">${esc(code(t))}</div>
-    <div style="font-size:19px;font-weight:700;color:#ffffff;padding-top:2px;line-height:1.3">${esc(t.title)}</div>
+<body style="margin:0;padding:0;background:#ffffff">
+<div style="display:none;max-height:0;overflow:hidden">${esc(textParts[0].slice(0, 140))}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:28px 16px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">
+  <tr><td style="${FONT}font-size:12px;color:${C.muted};padding-bottom:6px">${esc(code(t))} · Tamura Task Board</td></tr>
+  <tr><td style="${FONT}font-size:18px;font-weight:600;line-height:1.35;color:${C.ink};padding-bottom:18px;border-bottom:1px solid ${C.line}">${esc(t.title)}</td></tr>
+  <tr><td style="padding:18px 0 4px">${blocks.join('<div style="height:14px;line-height:14px;font-size:0">&nbsp;</div>')}</td></tr>
+  <tr><td style="padding:16px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0">${factRows}</table></td></tr>
+  <tr><td style="padding:22px 0 26px">
+    <a href="${esc(link)}" style="display:inline-block;padding:10px 20px;background:${C.accent};border-radius:4px;${FONT}font-size:14px;font-weight:600;color:#ffffff;text-decoration:none">View task</a>
   </td></tr>
-  <tr><td style="padding:20px 28px 0">${blocks.join('<div style="height:10px;line-height:10px;font-size:0">&nbsp;</div>')}</td></tr>
-  <tr><td style="padding:22px 28px 0">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${C.line};padding-top:10px">
-      ${row("Status", STATUS[t.status] || t.status, STATUS_COLOR[t.status])}
-      ${row("Priority", PRI[t.priority] || t.priority, PRI_COLOR[t.priority])}
-      ${row("Due date", fmtDate(t.due))}
-      ${row("Assigned to", assigneeOf(t))}
-      ${t.customer ? row("Customer", t.customer) : ""}
-      ${t.category ? row("Category", t.category) : ""}
-      ${cc.length ? row("CC", cc.join(", ")) : ""}
-    </table>
-    ${t.details ? `<div style="${FONT}font-size:13.5px;color:${C.ink};line-height:1.5;white-space:pre-wrap;padding:10px 12px;margin-top:10px;background:#f7f9fc;border-radius:6px">${esc(t.details)}</div>` : ""}
-  </td></tr>
-  ${history}
-  <tr><td align="center" style="padding:26px 28px 8px">
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${C.accent}" style="background:${C.accent};border-radius:6px">
-      <a href="${esc(link)}" style="display:inline-block;padding:12px 26px;${FONT}font-size:14px;font-weight:600;color:#ffffff;text-decoration:none">Open task &amp; reply</a>
-    </td></tr></table>
-  </td></tr>
-  <tr><td style="padding:14px 28px 20px;${FONT}font-size:11.5px;line-height:1.5;color:${C.muted};border-top:1px solid ${C.line}">
-    Sent automatically by the Tamura Task Board because you are the assignee, the creator, wrote in the discussion, or are on the CC list.
-    To reply, open the task: replies to this email are not posted on the board.
+  <tr><td style="${FONT}font-size:12px;line-height:1.5;color:${C.muted};padding-top:14px;border-top:1px solid ${C.line}">
+    PT. Tamura Trade Indonesia · Service Team<br>
+    You are receiving this because you are involved in or copied on this task. Please reply on the task page, not to this email.
   </td></tr>
 </table></td></tr></table></body></html>`;
-  const text = `${subject}\n${kind}\n\n${textParts.join("\n\n")}\n\nStatus: ${STATUS[t.status]} | Priority: ${PRI[t.priority]} | Due: ${fmtDate(t.due)} | Assigned to: ${assigneeOf(t)}${t.customer ? " | Customer: " + t.customer : ""}\n\nOpen task & reply: ${link}\n`;
+  const text = `${subject}\n\n${textParts.join("\n\n")}\n\n` + facts.map(([k, v]) => `${k}: ${v}`).join("\n") + `\n\nView task: ${link}\n\n--\nPT. Tamura Trade Indonesia · Service Team\nPlease reply on the task page, not to this email.\n`;
   return { subject, html, text, attachments };
 }
 
