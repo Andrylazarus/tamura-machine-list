@@ -156,12 +156,12 @@
     box.dataset.mode = mode;
   }
   function tlinkValue(box) { return box && box.dataset.mode === "task" ? box.querySelector("[data-x=task]").value : ""; }
-  // Picking a task fills customer, type and problem (only fields that are still empty, except customer)
+  // Picking a task fills customer and problem from the task, and the type when it is still empty
   function fillFromTask(box, t) {
     var x = box.closest(".xact"), f = function (k) { return x ? x.querySelector("[data-x=" + k + "]") : $("e_" + k); };
     if (t.customer) { f("customer").value = t.customer; if (!x) machineList(); }
     if (!f("type").value && TASK_TYPE[t.category]) f("type").value = TASK_TYPE[t.category];
-    if (!f("problem").value && t.details) f("problem").value = t.details.slice(0, 2000);
+    if (t.details) f("problem").value = t.details.slice(0, 2000);   // Problem follows the linked task
     var d = f("description"); if (d && !d.value) d.placeholder = "What did you do on " + taskCode(t) + " (" + t.title + ")?";
   }
   $("editForm").addEventListener("click", function (e) {
@@ -185,7 +185,7 @@
       var st = ST_LABEL[r.status] || "";
       var head = (r.report_kind === "week" ? "Weekly report, " + weekText(r.report_date) : "Daily report, " + fmtShort(r.report_date)) +
         (r.created_by && state.user && r.created_by !== state.user.id ? " (" + who(r.created_by) + ")" : "") + (st ? " · " + st : "");
-      var body = head + "\n" + (r.problem ? "Problem: " + r.problem + "\n" : "") + r.description + (r.next_action ? "\nNext action: " + r.next_action : "");
+      var body = head + "\n" + (r.problem ? "Problem: " + r.problem + "\n" : "") + "What was done: " + r.description + (r.next_action ? "\nNext action: " + r.next_action : "");
       notes.push({ task_id: r.task_id, body: body.slice(0, 2000) });
     });
     if (!notes.length) return Promise.resolve(0);
