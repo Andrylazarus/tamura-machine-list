@@ -221,9 +221,36 @@
   }
   const mobile = window.matchMedia("(max-width: 700px)");
   mobile.addEventListener("change", () => render());
+  // "Filtered by" bar: every active filter as a chip with ✕, plus Clear filters
+  const QUICK_LABEL = { open: "Open tasks", overdue: "Overdue", week: "Due in 7 days", mine: "Assigned to me" };
+  function renderActiveFilters() {
+    const bar = $("activeFilters"); if (!bar) return;
+    const chips = [];
+    const add = (label, clear) => chips.push(h("button", { type: "button", class: "af-chip", title: "Remove this filter", onclick: () => { clear(); render(); } }, h("span", { text: label }), h("b", { "aria-hidden": "true", text: "\u00D7" })));
+    if (state.quick) add(QUICK_LABEL[state.quick] || state.quick, () => { state.quick = ""; });
+    if (state.st && $("fSt")) add("Status: " + $("fSt").selectedOptions[0].text, () => { state.st = ""; $("fSt").value = ""; });
+    if (state.who) add(state.who === "none" ? "Unassigned" : "Assigned to " + $("fWho").selectedOptions[0].text, () => { state.who = ""; $("fWho").value = ""; });
+    if (state.cat) add("Category: " + state.cat, () => { state.cat = ""; $("fCat").value = ""; });
+    if (state.pri) add("Priority: " + $("fPri").selectedOptions[0].text.replace(/^Priority:\s*/, ""), () => { state.pri = ""; $("fPri").value = ""; });
+    if (state.q.trim()) add("Search: \u201C" + state.q.trim() + "\u201D", () => { state.q = ""; $("q").value = ""; });
+    bar.hidden = !chips.length;
+    if (!chips.length) { bar.replaceChildren(); return; }
+    const n = visible().length;
+    bar.replaceChildren(h("span", { class: "af-label", text: "Filtered by" }), ...chips,
+      h("button", { type: "button", class: "af-clear", text: "Clear filters", onclick: () => {
+        state.quick = state.st = state.who = state.cat = state.pri = state.q = "";
+        ["fSt", "fWho", "fCat", "fPri", "q"].forEach(id => { if ($(id)) $(id).value = ""; });
+        render();
+      } }),
+      h("span", { class: "af-count", text: n + (n === 1 ? " task" : " tasks") }));
+  }
   function render() {
     renderStats();
+    renderActiveFilters();
     const list = visible();
+    // Phone: with a filter on, jump to a status tab that has results instead of showing an empty one
+    const filtering = state.quick || state.st || state.who || state.cat || state.pri || state.q.trim();
+    if (mobile.matches && filtering && list.length && !list.some(t => t.status === state.lane)) state.lane = (STATUSES.find(s => list.some(t => t.status === s.id)) || STATUSES[0]).id;
     const v = PAGE === "schedule" ? "schedule" : (state.view === "list" && mobile.matches) || state.view === "schedule" ? "board" : state.view;
     $("main").replaceChildren(v === "schedule" ? renderSchedule() : v === "list" ? renderList(list) : renderBoard(list));
     const customers = [...new Set(state.tasks.map(t => t.customer).filter(Boolean))].sort();
