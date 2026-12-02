@@ -170,7 +170,7 @@ async function buildEmail(t, events, threadNotes) {
   const subject = `[${code(t)}] ${t.title}`;
   const facts = [
     ["Status", STATUS[t.status] || t.status],
-    ["Created", t.created_at ? new Date(t.created_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "–"],
+    t.category === "Calibration" ? null : ["Created", t.created_at ? new Date(t.created_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "–"],
     t.category === "Calibration" ? ["Work date", t.due ? fmtDate(t.due) : "Not set"] : null,
     ["Assigned to", assigneeOf(t)]
   ].filter(Boolean);

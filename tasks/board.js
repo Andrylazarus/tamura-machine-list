@@ -190,11 +190,12 @@
     { k: "status", label: "Status", val: t => STATUSES.findIndex(s => s.id === t.status), cell: t => { const s = STATUSES.find(x => x.id === t.status) || STATUSES[0]; return h("td", null, h("span", { class: "status-pill", style: "color:" + s.color + ";border:1px solid currentColor", text: s.label })); } },
     { k: "who", label: "Assigned to", val: t => (assigneeName(t) || "\uffff").toLowerCase(), cell: t => h("td", null, whoNode(t)) },
     { k: "work", label: "Work date", cal: true, val: t => t.due || "9999-12-31", cell: t => h("td", { class: "num" }, workChip(t) || h("span", { class: "muted", text: "Not set" })) },
-    { k: "created", label: "Created", val: t => t.created_at || "", cell: t => h("td", { class: "num", title: fmtTime(t.created_at) }, createdDate(t) || "–") },
+    { k: "created", label: "Created", notCal: true, val: t => t.created_at || "", cell: t => h("td", { class: "num", title: fmtTime(t.created_at) }, createdDate(t) || "–") },
     { k: "files", label: "Service report", val: t => -allFiles(t).length, cell: t => h("td", null, dlButton(t) || h("span", { class: "muted", text: "–" })) },
     { k: "customer", label: "Customer", val: t => (t.customer || "\uffff").toLowerCase(), cell: t => h("td", null, t.customer || "–") }
   ];
-  const colsNow = () => ALL_COLS.filter(c => !c.cal || state.sec === "calibration");
+  // Calibration shows its work date instead of the created date
+  const colsNow = () => ALL_COLS.filter(c => state.sec === "calibration" ? !c.notCal : !c.cal);
   const SORT_COLS = ALL_COLS;
   function sortList(list) {
     const c = SORT_COLS.find(x => x.k === state.sortK); if (!c) return list;
@@ -406,7 +407,7 @@
       h("dl", { class: "v-props" },
         prop("Assigned to", who ? h("span", { class: "who" }, h("span", { class: "ini", text: initials(who) }), h("span", { text: who + (t.assignee === state.me ? " (you)" : "") })) : h("span", { class: "muted", text: "Unassigned" })),
         isAct(t) ? prop("Date", h("span", { text: dueText })) : isCal(t) ? prop("Work date", t.due ? workChip(t) : h("span", { class: "muted", text: "Not set" })) : null,
-        isAct(t) ? null : prop("Created", h("span", { text: fmtTime(t.created_at) + (personName(t.created_by) ? " by " + personName(t.created_by) : "") })),
+        isAct(t) || isCal(t) ? null : prop("Created", h("span", { text: fmtTime(t.created_at) + (personName(t.created_by) ? " by " + personName(t.created_by) : "") })),
         prop("Customer", t.customer || "–"),
         prop("Category", t.category || "–"),
         ccList.length ? prop("CC", ccList.join(", ")) : null),
