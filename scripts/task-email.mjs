@@ -170,28 +170,38 @@ async function buildEmail(t, events, threadNotes) {
   const subject = `[${code(t)}] ${t.title}`;
   const facts = [
     ["Status", STATUS[t.status] || t.status],
-    ["Created", t.created_at ? new Date(t.created_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "–"],
-    t.category === "Calibration" ? ["Work date", t.due ? fmtDate(t.due) : "Not set"] : null,
+    ["Created", t.created_at ? new Date(t.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "–"],
+    t.category === "Calibration" ? ["Work date", t.due ? new Date(t.due + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "Not set"] : null,
     ["Assigned to", assigneeOf(t)]
   ].filter(Boolean);
   const STATUS_COLOR = { todo: "#4b5563", progress: "#1f56c9", waiting: "#b45309", done: "#15803d" };
-  const factCell = ([k, v], i) => `<td valign="top" style="padding:0 ${i < facts.length - 1 ? "28px" : "0"} 0 0"><div style="${FONT}font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${C.muted};padding-bottom:3px">${esc(k)}</div><div style="${FONT}font-size:14px;font-weight:600;color:${k === "Status" ? (STATUS_COLOR[t.status] || C.ink) : C.ink}">${esc(v)}</div></td>`;
-  const factRow = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin-top:14px;padding-top:12px;border-top:1px solid ${C.line}"><tr>${facts.map(factCell).join("")}</tr></table>`;
+  const colW = Math.floor(100 / facts.length) + "%";
+  const factCell = ([k, v]) => `<td valign="top" width="${colW}" style="width:${colW};padding:0 12px 0 0"><div style="${FONT}font-size:11px;line-height:14px;mso-line-height-rule:exactly;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:${C.muted}">${esc(k)}</div><div style="${FONT}font-size:14px;line-height:20px;mso-line-height-rule:exactly;font-weight:bold;padding-top:3px;color:${k === "Status" ? (STATUS_COLOR[t.status] || C.ink) : C.ink}">${esc(v)}</div></td>`;
+  const factRow = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%"><tr>${facts.map(factCell).join("")}</tr></table>`;
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:#ffffff">
 <div style="display:none;max-height:0;overflow:hidden">${esc(textParts[0].slice(0, 140))}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="padding:28px 16px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">
-  <tr><td style="background:${C.panel};border:1px solid ${C.line};border-top:3px solid ${C.accent};border-radius:6px;padding:18px 20px">
-    <div style="${FONT}font-size:12px;color:${C.muted};letter-spacing:.02em">${esc(code(t))} · Tamura Task Board</div>
-    <div style="${FONT}font-size:19px;font-weight:600;line-height:1.35;color:${C.ink};padding-top:4px">${esc(t.title)}</div>
-    ${t.customer ? `<div style="padding-top:12px"><span style="${FONT}display:inline-block;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${C.muted};padding-right:8px">Customer</span><span style="${FONT}display:inline-block;font-size:15px;font-weight:700;color:${C.accent};background:${C.soft};border-radius:4px;padding:3px 10px">${esc(t.customer)}</span></div>` : ""}
-    ${t.details ? `<div style="padding-top:14px"><div style="${FONT}font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${C.muted};padding-bottom:4px">Problem / details</div><div style="${FONT}font-size:14px;line-height:1.55;color:${C.ink};white-space:pre-wrap">${esc(t.details)}</div></div>` : ""}
-    ${factRow}
+  <tr><td style="padding:0">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.panel}" style="width:100%;background:${C.panel};border:1px solid ${C.line};border-collapse:separate">
+      <tr><td height="3" bgcolor="${C.accent}" style="height:3px;background:${C.accent};font-size:0;line-height:0">&nbsp;</td></tr>
+      <tr><td style="padding:16px 20px 0;${FONT}font-size:12px;line-height:16px;mso-line-height-rule:exactly;color:${C.muted}">${esc(code(t))} &middot; Tamura Task Board</td></tr>
+      <tr><td style="padding:4px 20px 0;${FONT}font-size:19px;line-height:25px;mso-line-height-rule:exactly;font-weight:bold;color:${C.ink}">${esc(t.title)}</td></tr>
+      ${t.customer ? `<tr><td style="padding:12px 20px 0">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td valign="middle" style="padding:0 12px 0 0;${FONT}font-size:11px;line-height:14px;mso-line-height-rule:exactly;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:${C.muted}">Customer</td>
+          <td valign="middle" bgcolor="${C.soft}" style="padding:5px 12px;background:${C.soft};${FONT}font-size:15px;line-height:19px;mso-line-height-rule:exactly;font-weight:bold;color:${C.accent}">${esc(t.customer)}</td>
+        </tr></table></td></tr>` : ""}
+      ${t.details ? `<tr><td style="padding:14px 20px 0;${FONT}font-size:11px;line-height:14px;mso-line-height-rule:exactly;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:${C.muted}">Problem / details</td></tr>
+      <tr><td style="padding:4px 20px 0;${FONT}font-size:14px;line-height:21px;mso-line-height-rule:exactly;color:${C.ink};white-space:pre-wrap">${esc(t.details)}</td></tr>` : ""}
+      <tr><td style="padding:14px 20px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="1" bgcolor="${C.line}" style="height:1px;background:${C.line};font-size:0;line-height:0">&nbsp;</td></tr></table></td></tr>
+      <tr><td style="padding:12px 20px 16px">${factRow}</td></tr>
+    </table>
   </td></tr>
   <tr><td style="padding:18px 0 4px">${blocks.join('<div style="height:14px;line-height:14px;font-size:0">&nbsp;</div>')}</td></tr>
   <tr><td style="padding:22px 0 26px">
-    <a href="${esc(link)}" style="display:inline-block;padding:10px 20px;background:${C.accent};border-radius:4px;${FONT}font-size:14px;font-weight:600;color:#ffffff;text-decoration:none">View task</a>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${C.accent}" style="background:${C.accent};border-radius:4px;padding:10px 22px"><a href="${esc(link)}" style="${FONT}font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;display:inline-block">View task</a></td></tr></table>
   </td></tr>
   <tr><td style="${FONT}font-size:12px;line-height:1.5;color:${C.muted};padding-top:14px;border-top:1px solid ${C.line}">
     PT. Tamura Trade Indonesia · Service Team<br>
