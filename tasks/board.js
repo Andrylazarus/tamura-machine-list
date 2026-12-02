@@ -562,11 +562,14 @@
 
   // CC can only be chosen from registered accounts plus these addresses
   const EXTRA_CC = ["suwito@tamuratrade.com"];
+  // For CC, some accounts use their work address instead of the login address
+  const CC_EMAIL = { "andrilazarus@icloud.com": "andry@tamuratrade.com" };
+  const ccMail = (e) => CC_EMAIL[String(e || "").toLowerCase()] || String(e || "").toLowerCase();
   let ccSelected = new Set();
   function ccOptions() {
     const seen = new Set(), out = [];
     for (const m of state.members) {
-      const e = (m.email || "").toLowerCase();
+      const e = ccMail(m.email);
       if (e && !seen.has(e)) { seen.add(e); out.push({ email: e, name: personName(m.id) || e }); }
     }
     for (const e of EXTRA_CC) if (!seen.has(e)) { seen.add(e); out.push({ email: e, name: e.split("@")[0].replace(/^./, c => c.toUpperCase()) }); }
@@ -575,7 +578,7 @@
   function drawCcPick(selected) {
     const box = $("ccPick"); if (!box) return;
     const opts = ccOptions(), allowed = new Set(opts.map(o => o.email));
-    ccSelected = new Set((selected || []).map(e => String(e).toLowerCase()).filter(e => allowed.has(e)));
+    ccSelected = new Set((selected || []).map(ccMail).filter(e => allowed.has(e)));
     box.replaceChildren(...opts.map(o => h("button", { type: "button", class: "cc-opt", "aria-pressed": String(ccSelected.has(o.email)), title: o.email,
       onclick: (e) => {
         const on = !ccSelected.has(o.email);

@@ -59,7 +59,10 @@ const byId = Object.fromEntries(profiles.map((p) => [p.id, p]));
 const emailOf = (id) => (byId[id] && byId[id].email) || "";
 const nameOf = (id) => { const p = byId[id]; if (!p) return "Someone"; const n = (p.name || "").trim(); return n && !n.includes("@") ? n : prettify(p.email); };
 // CC only to registered accounts plus these addresses (same list as the board)
-const CC_ALLOWED = new Set([...profiles.map((p) => (p.email || "").toLowerCase()).filter(Boolean), "suwito@tamuratrade.com"]);
+// Some accounts get CC at their work address instead of the login address (same map as the board)
+const CC_EMAIL = { "andrilazarus@icloud.com": "andry@tamuratrade.com" };
+const ccMail = (e) => CC_EMAIL[String(e || "").toLowerCase()] || String(e || "").toLowerCase();
+const CC_ALLOWED = new Set([...profiles.map((p) => ccMail(p.email)).filter(Boolean), "suwito@tamuratrade.com"]);
 const code = (t) => "TSK-" + String(t.num).padStart(3, "0");
 const STATUS = { todo: "To do", progress: "In progress", waiting: "Waiting / follow-up", done: "Done" };
 const PRI = { high: "High", medium: "Medium", low: "Low" };
@@ -162,7 +165,7 @@ async function buildEmail(t, events, threadNotes) {
   if (!blocks.length) return null;
 
   const link = `${BOARD_URL}?task=${encodeURIComponent(t.id)}`;
-  const cc = (t.cc_emails || []).filter(isEmail).filter((e) => CC_ALLOWED.has(e.toLowerCase()));
+  const cc = [...new Set((t.cc_emails || []).filter(isEmail).map(ccMail))].filter((e) => CC_ALLOWED.has(e));
   const subject = `[${code(t)}] ${t.title}`;
   const facts = [
     ["Status", STATUS[t.status] || t.status],
@@ -216,7 +219,7 @@ for (const taskId of taskIds) {
     const actors = events.map((e) => e.actor).filter(Boolean);
     const watchers = new Set([t.assignee, t.created_by, ...thread.map((n) => n.created_by), ...actors].filter(Boolean));
     let to = [...new Set([...watchers].map(emailOf).filter(isEmail).map((e) => e.toLowerCase()))];
-    let cc = [...new Set((t.cc_emails || []).filter(isEmail).map((e) => e.toLowerCase()))].filter((e) => CC_ALLOWED.has(e) && !to.includes(e));
+    let cc = [...new Set((t.cc_emails || []).filter(isEmail).map(ccMail))].filter((e) => CC_ALLOWED.has(e) && !to.includes(e));
     if (!to.length && cc.length) { to = cc; cc = []; }
     if (!to.length) { console.log(`- ${code(t)}: nobody else to tell`); await markSent(); continue; }
 
