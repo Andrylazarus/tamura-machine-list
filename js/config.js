@@ -68,3 +68,41 @@ window.APP_IS_OWNER = async function (email) {
     }, 600);
   });
 })();
+
+// ---------- Back + Home bar on every section (not on Home itself) ----------
+(function () {
+  var path = location.pathname.replace(/index\.html$/, "");
+  var m = path.match(/\/(stock|daily|attendance|calibration|transport|tasks|schedule|home)\/$/);
+  var section = m ? m[1] : "machines";
+  if (section === "home") return;
+  var NAMES = { machines: "Machines", stock: "Stock", daily: "Daily report", attendance: "Attendance", calibration: "Calibration report", transport: "Transport claim", tasks: "Team tasks", schedule: "Schedule" };
+  var home = section === "machines" ? "home/" : "../home/";
+  function goBack() {
+    var sameSite = false;
+    try { sameSite = !!document.referrer && new URL(document.referrer).origin === location.origin && document.referrer !== location.href; } catch (e) {}
+    if (sameSite && history.length > 1) history.back(); else location.href = home;
+  }
+  window.addEventListener("DOMContentLoaded", function () {
+    var css = document.createElement("style");
+    css.textContent =
+      ".pagenav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;line-height:1.2}" +
+      ".pagenav .pn-b{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;border:1px solid rgba(128,140,160,.35);background:transparent;color:inherit;font:inherit;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap}" +
+      ".pagenav .pn-b:hover{border-color:currentColor}" +
+      ".pagenav .pn-b svg{width:15px;height:15px;flex:none}" +
+      ".pagenav .pn-c{opacity:.65;white-space:nowrap}.pagenav .pn-c b{opacity:1;font-weight:600}" +
+      ".bar > .pagenav{margin-right:6px}" +
+      "@media (max-width:720px){.pagenav .pn-b{padding:8px 12px;min-height:38px}.pagenav .pn-c{display:none}}" +
+      "@media print{.pagenav{display:none!important}}";
+    document.head.appendChild(css);
+    var nav = document.createElement("nav");
+    nav.className = "pagenav"; nav.setAttribute("aria-label", "Page navigation");
+    nav.innerHTML =
+      '<button type="button" class="pn-b" data-pn="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Back</button>' +
+      '<a class="pn-b" href="' + home + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>Home</a>' +
+      '<span class="pn-c">Home &nbsp;›&nbsp; <b>' + NAMES[section] + '</b></span>';
+    nav.querySelector('[data-pn="back"]').addEventListener("click", goBack);
+    // Put it at the top of the page content: the calibration builder's toolbar, otherwise the main .wrap
+    var spot = section === "calibration" ? document.querySelector(".bar") : (document.querySelector("#viewApp .wrap") || document.querySelector(".wrap"));
+    if (spot) spot.insertBefore(nav, spot.firstChild);
+  });
+})();
