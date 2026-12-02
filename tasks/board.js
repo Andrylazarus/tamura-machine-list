@@ -617,25 +617,13 @@
     const moved = new Set(fileList(t.files).map(f => f.path));
     return (state.notes[t.id] || []).reduce((a, n) => a + fileList(n.files).filter(f => !moved.has(f.path)).length, 0);
   }
-  // Files under a ticket update: each can be moved to the service report (they then show there instead)
+  // Files under a ticket update; ones already moved to the service report show there instead
   function noteFilesNode(n) {
     const files = fileList(n.files); if (!files.length) return null;
     const t = current(); const moved = new Set(t ? fileList(t.files).map(f => f.path) : []);
     const left = files.filter(f => !moved.has(f.path)), gone = files.length - left.length;
     return h("div", { class: "att-list" },
-      ...left.map(f => {
-        const item = attItem(f.name, f.size, openFile(f));
-        if (state.filesReady && t && !isAct(t)) item.append(h("button", { type: "button", class: "att-move", title: "Move this file to the service report", text: "\u2192 Service report",
-          onclick: async (e) => {
-            e.currentTarget.disabled = true;
-            const now = current(); if (!now) return;
-            const r = await sb.from("tasks").update({ files: fileList(now.files).concat([f]) }).eq("id", now.id);
-            if (r.error) { e.currentTarget.disabled = false; return fail("Couldn't move the file", r.error); }
-            toast("Moved to the service report");
-            await reload(); const nt = current(); if (nt) renderView(nt);
-          } }));
-        return item;
-      }),
+      ...left.map(f => attItem(f.name, f.size, openFile(f))),
       gone ? h("div", { class: "att-moved", text: (gone === 1 ? "1 file" : gone + " files") + " moved to Service report" }) : null);
   }
   function attItem(name, size, onOpen, onRemove, isNew) {
