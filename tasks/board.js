@@ -363,26 +363,36 @@
   function setMode(viewing) {
     $("drawer").classList.toggle("viewing", viewing);
     $("drawer").classList.toggle("editing", !viewing && !!state.editing && VIEW_FIRST);
-    if (state.editing && VIEW_FIRST) $("dTitle").textContent = viewing ? "Task discussion" : "Edit task";
+    if (state.editing && VIEW_FIRST) { const t = current(); $("dTitle").textContent = (viewing ? "Task " : "Edit task ") + (t ? codeOf(t) : ""); }
     $("cancelBtn").textContent = !viewing && state.editing && VIEW_FIRST ? "Back to discussion" : "Cancel";
   }
   function renderView(t) {
     const st = STATUSES.find(s => s.id === t.status), who = assigneeName(t);
+    const pri = t.priority || "medium";
+    const prop = (label, ...val) => h("div", { class: "v-prop" }, h("dt", { text: label }), h("dd", null, ...val));
+    const n = t.due ? dayDiff(t.due) : null;
+    const dueText = !t.due ? "No due date" : fmtDue(t.due) + (t.status === "done" ? "" : n < 0 ? " · overdue " + (-n) + "d" : n === 0 ? " · today" : n <= 2 ? " · in " + n + "d" : "");
+    const ccList = Array.isArray(t.cc_emails) ? t.cc_emails : [];
     $("viewCard").replaceChildren(...[
-      h("div", { class: "v-top" }, h("span", { class: "code", text: codeOf(t) }),
-        h("button", { class: "btn", type: "button", text: "Edit task", onclick: () => { setMode(false); $("fTitle").focus(); } })),
+      h("div", { class: "v-top" },
+        h("div", { class: "v-badges" }, h("span", { class: "code", text: codeOf(t) }),
+          st ? h("span", { class: "v-badge", style: "--c:" + st.color, text: st.label }) : null,
+          h("span", { class: "v-badge pri-" + pri, text: (PRI_LABEL[pri] || "Medium") + " priority" })),
+        h("button", { class: "btn", type: "button", text: "✎ Edit", onclick: () => { setMode(false); $("fTitle").focus(); } })),
       h("h3", { class: "v-title", text: t.title }),
-      h("div", { class: "chips" },
-        st ? h("span", { class: "chip", text: st.label }) : null,
-        h("span", { class: "chip", text: (PRI_LABEL[t.priority] || "Medium") + " priority" }),
-        dueChip(t), t.category ? h("span", { class: "chip", text: t.category }) : null,
-        t.customer ? h("span", { class: "chip", text: t.customer }) : null),
-      h("div", { class: "v-who", text: who ? "Assigned to " + who : "Unassigned" }),
+      h("dl", { class: "v-props" },
+        prop("Assigned to", who ? h("span", { class: "who" }, h("span", { class: "ini", text: initials(who) }), h("span", { text: who + (t.assignee === state.me ? " (you)" : "") })) : h("span", { class: "muted", text: "Unassigned" })),
+        prop("Due date", h("span", { class: t.status !== "done" && n != null && n < 0 ? "v-over" : t.status !== "done" && n != null && n <= 2 ? "v-soon" : "", text: dueText })),
+        prop("Customer", t.customer || "–"),
+        prop("Category", t.category || "–"),
+        ccList.length ? prop("CC", ccList.join(", ")) : null),
+      isAct(t) ? null : h("div", { class: "v-sec" }, h("div", { class: "v-label", text: "Move to" })),
       isAct(t) ? null : h("div", { class: "v-status", role: "group", "aria-label": "Move to status" },
         STATUSES.map(s => h("button", { type: "button", "aria-pressed": String(t.status === s.id), style: "--c:" + s.color,
           onclick: async () => { if (t.status === s.id) return; await moveTask(t.id, s.id); const nt = current(); if (nt) { $("fStatus").value = nt.status; renderView(nt); renderMeta(nt); } } },
           h("span", { class: "dot" }), s.short || s.label))),
-      t.details ? h("p", { class: "v-details", text: t.details }) : null,
+      h("div", { class: "v-sec" }, h("div", { class: "v-label", text: "Details" }),
+        t.details ? h("p", { class: "v-details", text: t.details }) : h("p", { class: "v-details muted", text: "No details written." })),
     ].filter(Boolean));
   }
   function closeDrawer(fromHistory) {
