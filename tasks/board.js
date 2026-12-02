@@ -26,7 +26,7 @@
     return el;
   }
 
-  const state = { ccReady: false, photosReady: false, filesReady: false, showDeadlines: false, lane: "todo", tasks: [], notes: {}, members: [], view: "board", quick: "", q: "", who: "", cat: "", pri: "", me: null, role: null, editing: null };
+  const state = { sec: "tasks", ccReady: false, photosReady: false, filesReady: false, showDeadlines: false, lane: "todo", tasks: [], notes: {}, members: [], view: "board", quick: "", q: "", who: "", cat: "", pri: "", me: null, role: null, editing: null };
   let sb = null, channel = null;
 
   for (const s of STATUSES) $("fStatus").append(h("option", { value: s.id, text: s.label }));
@@ -91,10 +91,14 @@
 
   // ---------- Filtering & rendering ----------
   const isMine = (t) => state.me && t.assignee === state.me;
+  // Two sections: Tasks (everything except calibration) and Calibration (category "Calibration")
+  const isCal = (t) => t.category === "Calibration";
+  const inSec = (t) => PAGE === "schedule" || (state.sec === "calibration" ? isCal(t) : !isCal(t));
   function visible() {
     const q = state.q.trim().toLowerCase();
     return state.tasks.filter(t => {
       if (isAct(t)) return false;
+      if (!inSec(t)) return false;
       if (state.cat && t.category !== state.cat) return false;
       if (state.pri && t.priority !== state.pri) return false;
       if (state.st && !isAct(t) && (state.st === "open" ? t.status === "done" : t.status !== state.st)) return false;
@@ -125,7 +129,11 @@
       setText("sMineAct", acts.filter(t => inRange(t, 0, 6) && t.assignee === state.me).length);
       return;
     }
-    const open = state.tasks.filter(t => !isAct(t) && t.status !== "done");
+    const open = state.tasks.filter(t => !isAct(t) && t.status !== "done" && inSec(t));
+    const allOpen = state.tasks.filter(t => !isAct(t) && t.status !== "done");
+    setText("secNTasks", String(allOpen.filter(t => !isCal(t)).length));
+    setText("secNCal", String(allOpen.filter(isCal).length));
+    document.querySelectorAll("[data-sec]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sec === state.sec)));
     setText("sOpen", open.length);
     setText("sOver", open.filter(t => t.due && dayDiff(t.due) < 0).length);
     setText("sWeek", open.filter(t => { const n = dayDiff(t.due); return n != null && n >= 0 && n <= 7; }).length);
@@ -278,8 +286,9 @@
     // Phone: with a filter on, jump to a status tab that has results instead of showing an empty one
     const filtering = state.quick || state.st || state.who || state.cat || state.pri || state.q.trim();
     if (mobile.matches && filtering && list.length && !list.some(t => t.status === state.lane)) state.lane = (STATUSES.find(s => list.some(t => t.status === s.id)) || STATUSES[0]).id;
-    const v = PAGE === "schedule" ? "schedule" : (state.view === "list" && mobile.matches) || state.view === "schedule" ? "board" : state.view;
-    $("main").replaceChildren(v === "schedule" ? renderSchedule() : v === "list" ? renderList(list) : renderBoard(list));
+    // No board any more: a table on computers, a list of cards on phones
+    $("main").replaceChildren(PAGE === "schedule" ? renderSchedule() : mobile.matches ? renderCardList(list) : renderList(list));
+    if ($("fCat")) $("fCat").hidden = PAGE !== "schedule" && state.sec === "calibration";
     const customers = [...new Set(state.tasks.map(t => t.customer).filter(Boolean))].sort();
     $("customerList").replaceChildren(...customers.map(c => h("option", { value: c })));
     if (state.editing) { const t = current(); if (t) { renderThread(); renderMeta(t); } }
@@ -340,7 +349,7 @@
     $("fStart").value = t ? hm(t.start_time) : "";
     $("fEnd").value = t ? hm(t.end_time) : "";
     setKind(t ? (isAct(t) ? "activity" : "task") : (PAGE === "schedule" ? "activity" : "task"));
-    $("fCategory").value = t ? (CATEGORIES.includes(t.category) ? t.category : "Other") : "Customer visit";
+    $("fCategory").value = t ? (CATEGORIES.includes(t.category) ? t.category : "Other") : (state.sec === "calibration" && PAGE !== "schedule" ? "Calibration" : "Customer visit");
     $("fCustomer").value = t ? t.customer : "";
     if (t && t.assignee && state.members.some(m => m.id === t.assignee)) $("fAssignee").value = t.assignee;
     else if (t && t.assignee_label) { $("fAssignee").value = OTHER; }
@@ -727,6 +736,25 @@
     });
   }
   document.querySelectorAll("[data-quick]").forEach(b => b.addEventListener("click", () => { state.quick = state.quick === b.dataset.quick ? "" : b.dataset.quick; render(); }));
+  // Section tabs (Tasks / Calibration), remembered in this browser
+  function setSec(v) {
+    state.sec = v === "calibration" ? "calibration" : "tasks";
+    if (state.sec === "calibration" && state.cat) { state.cat = ""; if ($("fCat")) $("fCat").value = ""; }
+    try { localStorage.setItem("ttb-sec", state.sec); } catch (_) {}
+  }
+  document.querySelectorAll("[data-sec]").forEach(b => b.addEventListener("click", () => { setSec(b.dataset.sec); render(); }));
+  try { setSec(localStorage.getItem("ttb-sec") || "tasks"); } catch (_) { setSec("tasks"); }
+  function renderCardList(list) {
+    list = sortList(list);
+    if (!list.length) return h("div", { class: "empty-lane", text: state.sec === "calibration" ? "No calibration tasks match." : "No tasks match these filters." });
+    const st = Object.fromEntries(STATUSES.map(s => [s.id, s]));
+    return h("div", { class: "card-list" }, list.map(t => {
+      const c = card(t), s = st[t.status] || st.todo;
+      c.removeAttribute("draggable");
+      c.querySelector(".row").append(h("span", { class: "status-pill", style: "color:" + s.color + ";border:1px solid currentColor;margin-left:auto", text: s.short || s.label }));
+      return c;
+    }));
+  }
   function setView(v) { state.view = v; document.querySelectorAll("[data-view]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.view === v))); }
   document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { setView(b.dataset.view); try { localStorage.setItem("ttb-view", state.view); } catch (_) {} render(); }));
   try { const v = localStorage.getItem("ttb-view"); if (v === "list" || v === "board") setView(v); } catch (_) {}

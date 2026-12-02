@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="board.css?v=20261202h">
+<link rel="stylesheet" href="board.css?v=20261202j">
 </head>
 <body data-page="tasks">
 <div class="gate" id="gate">
@@ -48,6 +48,10 @@
 
   <div class="notice" id="notice" hidden></div>
 
+  <nav class="sec-tabs" role="tablist" aria-label="Section">
+    <button type="button" role="tab" data-sec="tasks" aria-selected="true">Tasks <span class="sec-n" id="secNTasks"></span></button>
+    <button type="button" role="tab" data-sec="calibration" aria-selected="false">Calibration <span class="sec-n" id="secNCal"></span></button>
+  </nav>
   <section class="stats" aria-label="Summary">
     <button class="stat" type="button" data-quick="open" aria-pressed="false"><span class="k">Open tasks</span><span class="v" id="sOpen">–</span></button>
     <button class="stat crit" type="button" data-quick="overdue" aria-pressed="false"><span class="k">Overdue</span><span class="v" id="sOver">–</span></button>
@@ -73,7 +77,7 @@
       <option value="medium">Medium</option>
       <option value="low">Low</option>
     </select>
-    <div class="seg" role="group" aria-label="View">
+    <div class="seg" role="group" aria-label="View" hidden>
       <button type="button" data-view="board" aria-pressed="true">Board</button>
       <button type="button" data-view="list" aria-pressed="false">List</button>
     </div>
@@ -185,6 +189,6 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="../js/files.js?v=20261202a"></script>
-<script src="board.js?v=20261202h"></script>
+<script src="board.js?v=20261202i"></script>
 </body>
 </html>
