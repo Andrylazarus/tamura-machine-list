@@ -445,7 +445,7 @@
           h("p", { text: n.body }),
           Array.isArray(n.photos) && n.photos.length ? h("div", { class: "n-photos" }, n.photos.filter(p => typeof p === "string").map((p, i) =>
             h("a", { href: photoUrl(p), target: "_blank", rel: "noopener" }, h("img", { src: photoUrl(p), alt: "Photo " + (i + 1), loading: "lazy" })))) : null,
-          fileList(n.files).length ? attList(fileList(n.files)) : null,
+          noteFilesNode(n),
           h("div", { class: "note-act" },
             h("button", { class: "del", type: "button", text: "Reply", onclick: () => replyTo(name) }),
             (state.role === "admin" || mine) ? h("button", { class: "del", type: "button", text: "Delete", onclick: () => deleteNote(n) }) : null)));
@@ -533,7 +533,9 @@
     const r = await sb.from("task_notes").delete().eq("id", n.id);
     if (r.error) return fail("Couldn't delete the note", r.error);
     removeNotePhotos(n.photos);
-    if (window.TFiles) TFiles.remove(sb, fileList(n.files).map(f => f.path));
+    // keep files that were moved to the service report
+    const t0 = current(), keep = new Set(t0 ? fileList(t0.files).map(f => f.path) : []);
+    if (window.TFiles) TFiles.remove(sb, fileList(n.files).map(f => f.path).filter(p => !keep.has(p)));
     reload();
   }
 
@@ -575,8 +577,10 @@
       const now = current() || t;
       const r = await sb.from("tasks").update({ files: fileList(now.files).filter(x => x.path !== f.path) }).eq("id", t.id);
       if (r.error) return fail("Couldn't remove the file", r.error);
-      TFiles.remove(sb, [f.path]);
-      toast("File removed");
+      // a file that came from a ticket update goes back to the discussion instead of being deleted
+      const inNotes = (state.notes[t.id] || []).some(n => fileList(n.files).some(x => x.path === f.path));
+      if (!inNotes) TFiles.remove(sb, [f.path]);
+      toast(inNotes ? "Removed from the service report (still in the discussion)" : "File removed");
       await reload(); const nt = current(); if (nt) renderView(nt);
     };
     return h("div", { class: "v-sec sr" },
@@ -609,7 +613,31 @@
     setTimeout(() => document.addEventListener("click", function close(ev) { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener("click", close); } }), 0);
   }
   // Files attached to ticket updates (the discussion); the service report has its own Download button
-  function fileCount(t) { return (state.notes[t.id] || []).reduce((a, n) => a + fileList(n.files).length, 0); }
+  function fileCount(t) {
+    const moved = new Set(fileList(t.files).map(f => f.path));
+    return (state.notes[t.id] || []).reduce((a, n) => a + fileList(n.files).filter(f => !moved.has(f.path)).length, 0);
+  }
+  // Files under a ticket update: each can be moved to the service report (they then show there instead)
+  function noteFilesNode(n) {
+    const files = fileList(n.files); if (!files.length) return null;
+    const t = current(); const moved = new Set(t ? fileList(t.files).map(f => f.path) : []);
+    const left = files.filter(f => !moved.has(f.path)), gone = files.length - left.length;
+    return h("div", { class: "att-list" },
+      ...left.map(f => {
+        const item = attItem(f.name, f.size, openFile(f));
+        if (state.filesReady && t && !isAct(t)) item.append(h("button", { type: "button", class: "att-move", title: "Move this file to the service report", text: "\u2192 Service report",
+          onclick: async (e) => {
+            e.currentTarget.disabled = true;
+            const now = current(); if (!now) return;
+            const r = await sb.from("tasks").update({ files: fileList(now.files).concat([f]) }).eq("id", now.id);
+            if (r.error) { e.currentTarget.disabled = false; return fail("Couldn't move the file", r.error); }
+            toast("Moved to the service report");
+            await reload(); const nt = current(); if (nt) renderView(nt);
+          } }));
+        return item;
+      }),
+      gone ? h("div", { class: "att-moved", text: (gone === 1 ? "1 file" : gone + " files") + " moved to Service report" }) : null);
+  }
   function attItem(name, size, onOpen, onRemove, isNew) {
     return h("div", { class: "att" + (isNew ? " new" : "") },
       h("span", { class: "att-ic", text: window.TFiles ? TFiles.icon(name) : "FILE" }),
