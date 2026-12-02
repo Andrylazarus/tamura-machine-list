@@ -447,3 +447,22 @@ body.page-open { overflow: hidden; }
 .home-link { display: none !important; }
 .drawer.full .home-link { display: inline-flex !important; margin-left: auto; }
 .thread:empty { display: none; }
+/* File attachments */
+.att-list { display: grid; gap: 6px; }
+.att-list:empty { display: none; }
+.att { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.att.new { border-style: dashed; background: var(--lane); }
+.att-ic { font: 700 9.5px/1 ui-monospace, Menlo, monospace; letter-spacing: .04em; color: #fff; background: var(--accent); border-radius: 4px; padding: 5px 5px; min-width: 30px; text-align: center; }
+.att-name { all: unset; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--ink, inherit); }
+button.att-name { cursor: pointer; color: var(--accent); }
+button.att-name:hover { text-decoration: underline; }
+.att-size { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.att-x { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 0 2px; cursor: pointer; }
+.att-x:hover { color: var(--crit, #c2412d); }
+.att-add { justify-self: start; margin-top: 6px; }
+#filesWrap { display: grid; gap: 6px; }
+#filesWrap[hidden] { display: none; }
+.note .att-list { margin-top: 6px; }
+.add-note .att-list { margin-bottom: 8px; }
+.card-counts { display: inline-flex; gap: 8px; }
+.drawer.viewing #filesWrap { display: none; }

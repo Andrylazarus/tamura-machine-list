@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="board.css?v=20261202e">
+<link rel="stylesheet" href="board.css?v=20261202f">
 </head>
 <body data-page="tasks">
 <div class="gate" id="gate">
@@ -143,16 +143,24 @@
     <div class="f" id="ccWrap" hidden>CC <span class="hint">(optional, tap to select; they get every update by email)</span>
       <div class="cc-pick" id="ccPick" role="group" aria-label="CC"></div>
     </div>
+    <div class="f" id="filesWrap" hidden>Attachments <span class="hint">(service report, PDF, Word, Excel, photos · up to 20 MB each)</span>
+      <div class="att-list" id="taskFiles"></div>
+      <button class="btn icon att-add" type="button" id="taskFileBtn">📎 <span>Attach file</span></button>
+      <input type="file" id="taskFileInput" multiple hidden>
+    </div>
 
     <section class="follow" id="followSec">
       <h3>Discussion <span class="thread-n" id="threadCount"></span></h3>
       <div class="thread" id="thread"></div>
       <div class="add-note">
         <div class="note-photos" id="notePhotos" hidden></div>
+        <div class="att-list" id="noteFiles" hidden></div>
         <textarea class="field" id="noteText" maxlength="2000" aria-label="Update a ticket"></textarea>
         <div class="add-note-foot">
           <button class="btn icon" type="button" id="notePhotoBtn" title="Add photos (up to 3)" hidden>📷 <span>Photo</span></button>
           <input type="file" id="notePhotoInput" accept="image/*" multiple hidden>
+          <button class="btn icon" type="button" id="noteFileBtn" title="Attach files (up to 20 MB each)" hidden>📎 <span>File</span></button>
+          <input type="file" id="noteFileInput" multiple hidden>
           <span class="hint" id="noteHint">Everyone on the team can read and reply. Ctrl+Enter to send.</span>
           <button class="btn primary" type="button" id="noteBtn">Update ticket</button>
         </div>
@@ -176,6 +184,7 @@
 <button class="fab" id="fab" type="button" aria-label="New task">+ New task</button>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="board.js?v=20261202e"></script>
+<script src="../js/files.js?v=20261202a"></script>
+<script src="board.js?v=20261202f"></script>
 </body>
 </html>

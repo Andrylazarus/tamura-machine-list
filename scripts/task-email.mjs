@@ -68,6 +68,40 @@ const fmtTime = (iso) => new Date(iso).toLocaleString("en-GB", { day: "numeric",
 const who = (v) => (!v ? "Unassigned" : /^[0-9a-f-]{36}$/i.test(v) ? nameOf(v) : v);
 const assigneeOf = (t) => (t.assignee ? nameOf(t.assignee) : t.assignee_label || "Unassigned");
 const isEmail = (s) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(s);
+// ---------- Attached files (private bucket "service-files", supabase/files.sql) ----------
+const FILES_BUCKET = "service-files";
+const MAX_ATTACH = 18 * 1024 * 1024;   // keep each email under Gmail's 25 MB limit; bigger files go as links
+const objPath = (p) => p.split("/").map(encodeURIComponent).join("/");
+const fileList = (v) => (Array.isArray(v) ? v.filter((f) => f && typeof f.path === "string") : []);
+const fmtSize = (b) => { b = Number(b) || 0; return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB"; };
+async function signedLink(path) {   // valid 7 days
+  try {
+    const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${FILES_BUCKET}/${objPath(path)}`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ expiresIn: 604800 }) });
+    if (!r.ok) return "";
+    const j = await r.json(); const u = j.signedURL || j.signedUrl || "";
+    return u ? (u.startsWith("http") ? u : `${SUPABASE_URL}/storage/v1${u.startsWith("/") ? "" : "/"}${u}`) : "";
+  } catch (_) { return ""; }
+}
+// Attach the files to the email when they fit, and always list them with a 7-day download link
+async function filesBlock(files, attachments) {
+  if (!files.length) return { html: "", text: "" };
+  const items = [];
+  for (const f of files) {
+    let attached = false;
+    const used = attachments.reduce((a, x) => a + (x.content ? x.content.length : 0), 0);
+    if (used + (Number(f.size) || 0) <= MAX_ATTACH) {
+      try {
+        const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${FILES_BUCKET}/${objPath(f.path)}`, { headers: auth });
+        if (r.ok) { attachments.push({ filename: f.name, content: Buffer.from(await r.arrayBuffer()), contentType: f.type || undefined }); attached = true; }
+      } catch (_) { /* link only */ }
+    }
+    items.push({ f, attached, url: await signedLink(f.path) });
+  }
+  const html = `<div style="margin:8px 0 2px">` + items.map(({ f, attached, url }) =>
+    `<div style="${FONT}font-size:13.5px;line-height:1.5;color:${C.ink};padding:3px 0">&#128206; ${url ? `<a href="${esc(url)}" style="color:${C.accent};font-weight:600;text-decoration:none">${esc(f.name)}</a>` : `<b>${esc(f.name)}</b>`} <span style="color:${C.muted}">${esc(fmtSize(f.size))}${attached ? " · attached" : ""}</span></div>`).join("") + `</div>`;
+  const text = items.map(({ f, attached, url }) => `  [file] ${f.name} (${fmtSize(f.size)}${attached ? ", attached" : ""})${url ? " " + url : ""}`).join("\n");
+  return { html, text };
+}
 const photoUrl = (p) => `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${p.split("/").map(encodeURIComponent).join("/")}`;
 
 function changeLines(c) {
@@ -78,6 +112,7 @@ function changeLines(c) {
   if (c.assignee) out.push(["Assigned to", `${who(c.assignee[0])} → ${who(c.assignee[1])}`]);
   if (c.title) out.push(["Title", `${c.title[0]} → ${c.title[1]}`]);
   // Adding CC addresses is not announced: a change to the CC list alone sends no email
+  if (c.files && fileList(c.files).length) out.push(["Files added", fileList(c.files).map((f) => f.name).join(", ")]);
   return out;
 }
 
@@ -98,9 +133,11 @@ async function buildEmail(t, events, threadNotes) {
     } else if (ev.event === "updated") {
       const lines = changeLines(ev.changes || {});
       if (!lines.length) continue;
+      const fb = await filesBlock(fileList((ev.changes || {}).files), attachments);
       blocks.push(p(`<b>${actor}</b> updated the task:`) +
-        lines.map(([k, v]) => p(`${esc(k)}: <b>${esc(v)}</b>`, `padding-left:12px;color:${C.ink}`)).join(""));
-      textParts.push(`${nameOf(ev.actor)} updated the task:\n` + lines.map(([k, v]) => `  ${k}: ${v}`).join("\n"));
+        lines.filter(([k]) => !(k === "Files added" && fb.html)).map(([k, v]) => p(`${esc(k)}: <b>${esc(v)}</b>`, `padding-left:12px;color:${C.ink}`)).join("") +
+        (fb.html ? p("Files added:", `padding-left:12px;margin:4px 0 0`) + `<div style="padding-left:12px">${fb.html}</div>` : ""));
+      textParts.push(`${nameOf(ev.actor)} updated the task:\n` + lines.map(([k, v]) => `  ${k}: ${v}`).join("\n") + (fb.text ? "\n" + fb.text : ""));
     } else if (ev.event === "note") {
       const n = threadNotes.find((x) => x.id === ev.note_id);
       if (!n) continue;   // message was deleted before the email went out
@@ -115,10 +152,11 @@ async function buildEmail(t, events, threadNotes) {
         } catch (_) { /* fall back to the public link */ }
         imgs += `<a href="${esc(url)}" style="display:inline-block;margin:10px 8px 0 0"><img src="${esc(src)}" alt="Photo ${i + 1}" width="240" style="width:240px;max-width:100%;height:auto;border:1px solid ${C.line};display:block"></a>`;
       }
+      const nf = await filesBlock(fileList(n.files), attachments);
       blocks.push(p(`<b>${esc(nameOf(n.created_by))}</b> updated:`) +
         `<div style="margin:6px 0 4px;padding:2px 0 2px 14px;border-left:3px solid ${C.line};${FONT}font-size:14px;line-height:1.55;color:${C.ink};white-space:pre-wrap">${esc(n.body)}</div>` +
-        (imgs ? `<div>${imgs}</div>` : ""));
-      textParts.push(`${nameOf(n.created_by)} updated (${when}):\n${n.body}${photos.length ? `\n[${photos.length} photo(s): ${photos.map(photoUrl).join(" ")}]` : ""}`);
+        (imgs ? `<div>${imgs}</div>` : "") + nf.html);
+      textParts.push(`${nameOf(n.created_by)} updated (${when}):\n${n.body}${photos.length ? `\n[${photos.length} photo(s): ${photos.map(photoUrl).join(" ")}]` : ""}${nf.text ? "\n" + nf.text : ""}`);
     }
   }
   if (!blocks.length) return null;

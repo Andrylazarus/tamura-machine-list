@@ -496,3 +496,20 @@ table.daily .nextline b{color:var(--fg);font-weight:600}
 #dlgWa{width:min(1040px,calc(100vw - 24px))}
 .wa-opts label.wa-chk{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;gap:8px}
 .wa-opts label.wa-chk input{width:16px;height:16px;margin:0;flex:none}
+/* Service report archive per machine (js/files.js → TFiles.archive) */
+.mf{display:grid;gap:10px}
+.mf-list{display:grid;gap:6px}
+.mf-empty{margin:0;font-size:13px;color:var(--muted)}
+.mf-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r,8px);background:var(--surface)}
+.mf-ic{font:700 9.5px/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.04em;color:#fff;background:var(--accent);border-radius:4px;padding:5px;min-width:30px;text-align:center}
+.mf-main{min-width:0}
+.mf-name{all:unset;cursor:pointer;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;font-weight:600;color:var(--accent)}
+.mf-name:hover{text-decoration:underline}
+.mf-meta{font-size:12px;color:var(--muted);margin-top:1px}
+.mf-meta b{color:var(--fg,inherit);font-weight:600}
+.mf-del,.mf-no{border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;padding:2px 4px}
+.mf-del:hover{color:var(--crit,#c2412d);text-decoration:underline}
+.mf-confirm{font-size:12.5px;white-space:nowrap}
+.mf-up{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mf-up select,.mf-up input[type=date]{width:auto;min-width:0}
+.mf-help{margin:0;font-size:12px;color:var(--muted)}

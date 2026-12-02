@@ -148,6 +148,13 @@ Setup, once:
 
 On a phone, the status can be changed from the task itself (the To do / In progress / Waiting / Done buttons), since dragging cards does not work on touch screens.
 
+### File attachments: Team Task and service report archive
+
+- **Team Task**: attach files (service report PDF, Word, Excel, photos, up to 20 MB each) to a task in **Edit task → Attachments**, or to a ticket update with **📎 File** next to Update ticket. The ticket email carries the files as attachments (bigger ones as a 7-day download link).
+- **Service report archive per machine**: in **Calibration → Certificate of calibration** (once the serial is found in Machine List) and in **Machine List → open a machine → Service reports & certificates**. Choose the type (Service report, Calibration certificate, Other) and the date, then **Upload file**.
+- Files are kept in the private storage bucket `service-files`: only signed-in team members can open them, through short-lived links. Uploaders and admins can delete.
+- Setup, once: run `supabase/files.sql` in the Supabase SQL Editor (after `task-email.sql`). If you run `task-email.sql` again later, run `files.sql` after it, so file uploads keep sending the ticket email.
+
 ### Daily Report ↔ Team Task
 
 When adding an activity in the Daily Report, choose **Write my own** or **From Team Task**. Picking a task fills in the customer, type of activity and problem, and the activity shows a `TSK-…` link in the list. Tick **Also add this to the ticket as an update** to post the activity in the task's discussion (the team gets the ticket email). Setup, once: run `supabase/daily-task-link.sql` in the Supabase SQL Editor; until then the option stays hidden.

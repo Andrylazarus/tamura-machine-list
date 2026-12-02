@@ -26,7 +26,7 @@
     return el;
   }
 
-  const state = { ccReady: false, photosReady: false, showDeadlines: false, lane: "todo", tasks: [], notes: {}, members: [], view: "board", quick: "", q: "", who: "", cat: "", pri: "", me: null, role: null, editing: null };
+  const state = { ccReady: false, photosReady: false, filesReady: false, showDeadlines: false, lane: "todo", tasks: [], notes: {}, members: [], view: "board", quick: "", q: "", who: "", cat: "", pri: "", me: null, role: null, editing: null };
   let sb = null, channel = null;
 
   for (const s of STATUSES) $("fStatus").append(h("option", { value: s.id, text: s.label }));
@@ -138,7 +138,9 @@
       h("div", { class: "row" }, h("span", { class: "code", text: codeOf(t) }), h("span", { class: "chip", text: PRI_LABEL[t.priority] || "Medium" })),
       h("div", { class: "t", text: t.title }),
       h("div", { class: "chips" }, dueChip(t), t.category ? h("span", { class: "chip", text: t.category }) : null, t.customer ? h("span", { class: "chip", text: t.customer }) : null),
-      h("div", { class: "row" }, whoNode(t), n ? h("span", { class: "notes-n", title: "Messages in the discussion", text: "\u{1F4AC} " + n }) : null)
+      h("div", { class: "row" }, whoNode(t), h("span", { class: "card-counts" },
+        fileCount(t) ? h("span", { class: "notes-n", title: "Attached files", text: "\u{1F4CE} " + fileCount(t) }) : null,
+        n ? h("span", { class: "notes-n", title: "Messages in the discussion", text: "\u{1F4AC} " + n }) : null))
     );
     el.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", t.id); e.dataTransfer.effectAllowed = "move"; });
     return el;
@@ -346,6 +348,9 @@
     $("fAssigneeLabel").value = t ? t.assignee_label : "";
     if ($("ccPick")) { $("ccWrap").hidden = !state.ccReady || (t ? isAct(t) : PAGE === "schedule"); drawCcPick(t && Array.isArray(t.cc_emails) ? t.cc_emails : []); }
     resetNotePhotos();
+    formFiles = t ? fileList(t.files).slice() : []; formNew = []; formRemoved = [];
+    if ($("filesWrap")) { $("filesWrap").hidden = !state.filesReady || (t ? isAct(t) : PAGE === "schedule"); drawFormFiles(); }
+    resetNoteFiles();
     $("otherWrap").hidden = $("fAssignee").value !== OTHER;
     $("followSec").hidden = !t;
     $("delBtn").hidden = !(t && canDelete(t));
@@ -393,6 +398,7 @@
           h("span", { class: "dot" }), s.short || s.label))),
       h("div", { class: "v-sec" }, h("div", { class: "v-label", text: "Details" }),
         t.details ? h("p", { class: "v-details", text: t.details }) : h("p", { class: "v-details muted", text: "No details written." })),
+      fileList(t.files).length ? h("div", { class: "v-sec" }, h("div", { class: "v-label", text: "Attachments" }), attList(fileList(t.files))) : null,
     ].filter(Boolean));
   }
   function closeDrawer(fromHistory) {
@@ -420,6 +426,7 @@
           h("p", { text: n.body }),
           Array.isArray(n.photos) && n.photos.length ? h("div", { class: "n-photos" }, n.photos.filter(p => typeof p === "string").map((p, i) =>
             h("a", { href: photoUrl(p), target: "_blank", rel: "noopener" }, h("img", { src: photoUrl(p), alt: "Photo " + (i + 1), loading: "lazy" })))) : null,
+          fileList(n.files).length ? attList(fileList(n.files)) : null,
           h("div", { class: "note-act" },
             h("button", { class: "del", type: "button", text: "Reply", onclick: () => replyTo(name) }),
             (state.role === "admin" || mine) ? h("button", { class: "del", type: "button", text: "Delete", onclick: () => deleteNote(n) }) : null)));
@@ -456,8 +463,20 @@
       if (row.cc_emails.length > 10) return toast("Up to 10 CC per task.");
     }
     $("saveBtn").disabled = true;
+    let uploaded = [];
+    if (state.filesReady && $("filesWrap") && !act) {
+      if (formNew.length) {
+        $("saveBtn").textContent = "Uploading…";
+        try { uploaded = await TFiles.uploadAll(sb, state.me, formNew, "task"); }
+        catch (err) { $("saveBtn").disabled = false; $("saveBtn").textContent = "Save"; return fail("Couldn't upload the file", err); }
+        $("saveBtn").textContent = "Save";
+      }
+      row.files = formFiles.concat(uploaded);
+    }
     const r = state.editing ? await sb.from("tasks").update(row).eq("id", state.editing) : await sb.from("tasks").insert(row);
     $("saveBtn").disabled = false;
+    if (r.error && uploaded.length) TFiles.remove(sb, uploaded.map(f => f.path));
+    if (!r.error && formRemoved.length) TFiles.remove(sb, formRemoved);
     if (r.error) {
       if (/kind|start_time|end_time/.test(r.error.message || "")) return toast("Activities need a database update. Run the latest supabase/tasks.sql in the Supabase SQL Editor.");
       return fail("Couldn't save", r.error);
@@ -468,24 +487,26 @@
   });
   $("noteBtn").addEventListener("click", async () => {
     let body = $("noteText").value.trim();
-    if (!state.editing || (!body && !notePhotos.length)) return;
-    if (!body) body = "\u{1F4F7} Photo" + (notePhotos.length > 1 ? "s" : "");
+    if (!state.editing || (!body && !notePhotos.length && !noteNew.length)) return;
+    if (!body) body = noteNew.length ? "\u{1F4CE} " + noteNew.map(f => f.name).join(", ") : "\u{1F4F7} Photo" + (notePhotos.length > 1 ? "s" : "");
     $("noteBtn").disabled = true;
     const btnText = $("noteBtn").textContent;
-    let paths = [];
+    let paths = [], noteUp = [];
     try {
       if (notePhotos.length) { $("noteBtn").textContent = "Uploading…"; paths = await uploadNotePhotos(state.editing); }
+      if (noteNew.length) { $("noteBtn").textContent = "Uploading…"; noteUp = await TFiles.uploadAll(sb, state.me, noteNew, "note"); }
       const row = { task_id: state.editing, body };
       if (paths.length) row.photos = paths;
+      if (noteUp.length) row.files = noteUp;
       const r = await sb.from("task_notes").insert(row);
-      if (r.error) { removeNotePhotos(paths); throw r.error; }
+      if (r.error) { removeNotePhotos(paths); TFiles.remove(sb, noteUp.map(f => f.path)); throw r.error; }
     } catch (err) {
       $("noteBtn").disabled = false; $("noteBtn").textContent = btnText;
       return fail("Couldn't update the ticket", err);
     }
     $("noteBtn").disabled = false; $("noteBtn").textContent = btnText;
     $("noteText").value = ""; $("noteText").classList.remove("has-text");
-    resetNotePhotos();
+    resetNotePhotos(); resetNoteFiles();
     toast(state.ccReady ? "Ticket updated · email sent to the team" : "Ticket updated");
     reload();
   });
@@ -493,10 +514,52 @@
     const r = await sb.from("task_notes").delete().eq("id", n.id);
     if (r.error) return fail("Couldn't delete the note", r.error);
     removeNotePhotos(n.photos);
+    if (window.TFiles) TFiles.remove(sb, fileList(n.files).map(f => f.path));
     reload();
   }
 
   // ---------- CC emails ----------
+  // ---------- File attachments (bucket "service-files", private; js/files.js) ----------
+  let formFiles = [], formNew = [], formRemoved = [], noteNew = [];
+  function fileList(v) { return Array.isArray(v) ? v.filter(f => f && typeof f.path === "string") : []; }
+  function fileCount(t) { return fileList(t.files).length + (state.notes[t.id] || []).reduce((a, n) => a + fileList(n.files).length, 0); }
+  function attItem(name, size, onOpen, onRemove, isNew) {
+    return h("div", { class: "att" + (isNew ? " new" : "") },
+      h("span", { class: "att-ic", text: window.TFiles ? TFiles.icon(name) : "FILE" }),
+      onOpen ? h("button", { type: "button", class: "att-name", title: "Open " + name, text: name, onclick: onOpen }) : h("span", { class: "att-name", text: name }),
+      h("span", { class: "att-size", text: (window.TFiles ? TFiles.size(size) : "") + (isNew ? " · new" : "") }),
+      onRemove ? h("button", { type: "button", class: "att-x", "aria-label": "Remove " + name, text: "×", onclick: onRemove }) : null);
+  }
+  const openFile = (f) => () => TFiles.open(sb, f.path, f.name).catch(err => fail("Couldn't open the file", err));
+  function attList(files) { return h("div", { class: "att-list" }, files.map(f => attItem(f.name, f.size, openFile(f)))); }
+  function drawFormFiles() {
+    const box = $("taskFiles"); if (!box) return;
+    box.replaceChildren(
+      ...formFiles.map((f, i) => attItem(f.name, f.size, openFile(f), () => { formRemoved.push(f.path); formFiles.splice(i, 1); drawFormFiles(); })),
+      ...formNew.map((f, i) => attItem(f.name, f.size, null, () => { formNew.splice(i, 1); drawFormFiles(); }, true)));
+  }
+  function drawNoteFiles() {
+    const box = $("noteFiles"); if (!box) return;
+    box.hidden = !noteNew.length;
+    box.replaceChildren(...noteNew.map((f, i) => attItem(f.name, f.size, null, () => { noteNew.splice(i, 1); drawNoteFiles(); }, true)));
+  }
+  function resetNoteFiles() { noteNew = []; drawNoteFiles(); }
+  function pickFiles(list, input, after) {
+    const files = [...input.files]; input.value = "";
+    for (const f of files) {
+      if (f.size > TFiles.MAX) { toast(f.name + " is larger than 20 MB."); continue; }
+      if (list.length >= 10) { toast("Up to 10 files at a time."); break; }
+      list.push(f);
+    }
+    after();
+  }
+  if ($("taskFileBtn")) {
+    $("taskFileBtn").addEventListener("click", () => $("taskFileInput").click());
+    $("taskFileInput").addEventListener("change", (e) => pickFiles(formNew, e.target, drawFormFiles));
+    $("noteFileBtn").addEventListener("click", () => $("noteFileInput").click());
+    $("noteFileInput").addEventListener("change", (e) => pickFiles(noteNew, e.target, drawNoteFiles));
+  }
+
   // CC can only be chosen from registered accounts plus these addresses
   const EXTRA_CC = ["suwito@tamuratrade.com"];
   let ccSelected = new Set();
@@ -604,6 +667,8 @@
     const r = await sb.from("tasks").delete().eq("id", state.editing).select("id");
     if (r.error) return fail("Couldn't delete the task", r.error);
     if (!r.data || !r.data.length) return toast("Only the person who created this task, or an admin, can delete it.");
+    const gone = state.tasks.find(x => x.id === state.editing);
+    if (gone && window.TFiles) TFiles.remove(sb, fileList(gone.files).concat(...(state.notes[gone.id] || []).map(n => fileList(n.files))).map(f => f.path));
     toast("Task deleted"); closeDrawer(); reload();
   });
 
@@ -682,8 +747,11 @@
     $("me").replaceChildren(h("span", { class: "ini", style: "width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:700", text: initials(displayName(u.email)) }), h("span", { text: u.email }));
     $("gate").hidden = true;
     // New columns from supabase/task-email.sql: only show CC / photos once the database has them
-    const [pc, pp2] = await Promise.all([sb.from("tasks").select("cc_emails").limit(1), sb.from("task_notes").select("photos").limit(1)]);
+    const [pc, pp2, pf, pnf] = await Promise.all([sb.from("tasks").select("cc_emails").limit(1), sb.from("task_notes").select("photos").limit(1),
+      sb.from("tasks").select("files").limit(1), sb.from("task_notes").select("files").limit(1)]);
     state.ccReady = !pc.error; state.photosReady = !pp2.error;
+    state.filesReady = !pf.error && !pnf.error && !!window.TFiles;
+    if ($("noteFileBtn")) $("noteFileBtn").hidden = !state.filesReady;
     if ($("notePhotoBtn")) $("notePhotoBtn").hidden = !state.photosReady;
     await reload();
     const want = new URLSearchParams(location.search).get("task");

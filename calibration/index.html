@@ -6,6 +6,7 @@
 <title>Tamura Calibration Report</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.1/dist/umd/supabase.js"></script>
 <script>if (!window.supabase || !window.supabase.createClient) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>');</script>
+<script src="../js/files.js?v=20261202a"></script>
 <script src="../js/config.js?v=20261202d"></script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -279,6 +280,15 @@ table.ht,table.ft{width:100%;border-collapse:collapse;font-family:Arial,"Liberat
 .gate-msg{margin:0;font-size:13px;color:var(--danger)}
 .gate-card a{color:var(--accent)}
 .ml-box{display:grid;gap:6px;border:1px solid var(--line);border-radius:7px;padding:10px;background:var(--field)}
+#mf-slot[hidden]{display:none}
+.mf{display:grid;gap:8px}.mf-list{display:grid;gap:6px}.mf-empty{margin:0;font-size:12.5px;color:var(--muted)}
+.mf-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.mf-ic{font:700 9px/1 var(--f-mono);color:var(--accent-ink);background:var(--accent);border-radius:4px;padding:5px 4px;min-width:28px;text-align:center}
+.mf-main{min-width:0}.mf-name{all:unset;cursor:pointer;display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600;color:var(--accent)}.mf-name:hover{text-decoration:underline}
+.mf-meta{font-size:11.5px;color:var(--muted)}.mf-meta b{color:var(--ink);font-weight:600}
+.mf-del,.mf-no{border:0;background:none;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;padding:2px 4px}.mf-del:hover{color:var(--danger);text-decoration:underline}.mf-confirm{font-size:12px;white-space:nowrap}
+.mf-up{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.mf-up select,.mf-up input{width:auto;font:inherit;font-size:12.5px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.mf-up .btn{font-size:12.5px}.mf-help{margin:0;font-size:11.5px;color:var(--muted)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .seg .btn{border:0;border-radius:0;background:transparent}
 .seg .btn.on{background:var(--accent);color:var(--accent-ink)}
@@ -647,7 +657,7 @@ function dlpIn(base){const t=get(base);t.dlp=t.dlp||[];t.dlpImgs=t.dlpImgs||[];i
     `<div class="slots">${[0,1,2].slice(0,Math.max(2,t.dlp.length)).map(i=>slot(`${base}.dlpImgs.${i}`,`3D view ${t.dlp[i]?t.dlp[i].nom+" µm":""}`)).join("")}</div>`}
 const sec=(id,title,body,note)=>`<details class="sec" id="sec-${id}" ${openSecs.has(id)?"open":""}><summary>${title}${note?`<small>${note}</small>`:""}</summary><div class="sec-body">${body}</div></details>`;
 let openSecs=new Set(["info"]);
-function buildForm(){
+function buildForm(){setTimeout(mfAttach,0);
   const ed=document.getElementById("editor");const sc=ed.scrollTop;
   ed.querySelectorAll("details.sec").forEach(d=>{const id=d.id.slice(4);d.open?openSecs.add(id):openSecs.delete(id)});
   const bs=tableStats(S.before),as=tableStats(S.after);
@@ -679,7 +689,7 @@ function buildForm(){
   (S.verify?sec("verify","Machine verification report",`<p class="hint" style="margin:0">Read from VerifyReport.html. Before: ${S.verify.before?`${fd(S.verify.before.date)} ${esc(S.verify.before.time)} · ${esc(S.verify.before.sum?S.verify.before.sum.result:"")} · min CMK ${minCmk(S.verify.before)}`:"not found"}<br>After: ${S.verify.after?`${fd(S.verify.after.date)} ${esc(S.verify.after.time)} · ${esc(S.verify.after.sum?S.verify.after.sum.result:"")} · min CMK ${minCmk(S.verify.after)}`:"not found"}</p>
     <div class="checks"><label><input type="checkbox" id="in-verifyOn" data-von="1" ${S.verifyOn?"checked":""}>Include in report</label></div>`):"")+
   sec("concl","Testing, conclusion & recommendation",`${ta("tests","Final testing")}${ta("conclusion","Conclusion")}<button class="btn sm" type="button" id="btn-concl" style="justify-self:start">Write conclusion from the data</button>${ta("recommendation","Recommendation")}`)+
-  sec("cert","Certificate of calibration",`${CLOUD?`<div class="ml-box"><div class="sub" style="margin:0">Tamura Machine List</div><p class="hint" id="ml-status" style="margin:0">${mlStatusText()}</p><button class="btn sm" type="button" id="btn-ml" style="justify-self:start">Update calibration dates in Machine List</button></div>`:""}<p class="hint" style="margin:0">Filled from the report: serial ${esc(S.serial||"–")}, model ${esc(S.model||"–")}, target ${esc(S.spec.jigSN||"–")}. Click <b>Certificate</b> at the top to see and print it.</p>
+  sec("cert","Certificate of calibration",`${CLOUD?`<div class="ml-box"><div class="sub" style="margin:0">Tamura Machine List</div><p class="hint" id="ml-status" style="margin:0">${mlStatusText()}</p><button class="btn sm" type="button" id="btn-ml" style="justify-self:start">Update calibration dates in Machine List</button></div><div class="ml-box" id="mf-slot" hidden></div>`:""}<p class="hint" style="margin:0">Filled from the report: serial ${esc(S.serial||"–")}, model ${esc(S.model||"–")}, target ${esc(S.spec.jigSN||"–")}. Click <b>Certificate</b> at the top to see and print it.</p>
     <div class="row">${inp("cert.date","Calibration date",{type:"date"})}<label class="f">Next calibration<input id="in-certnext" value="${esc(LONG(nextCal(certDate())))}" readonly></label></div>
     <p class="hint" style="margin:0">Leave the calibration date empty to use the visit end date (${esc(LONG(S.dateTo||S.date)||"–")}).</p>
     <div class="row">${inp("cert.signer","Signed by")}${inp("cert.title","Title")}</div>
@@ -912,10 +922,23 @@ function mlStatusText(){const s=(S.serial||"").trim(),d=certDate();
   const will=`${D10(d)} → next ${D10(nextCal(d))}`;
   const same=String(m.last_cal||"").slice(0,10)===d&&String(m.next_cal||"").slice(0,10)===nextCal(d);
   return`${esc([m.customer,m.line,m.model].filter(Boolean).join(" · "))}: ${now}.${ml.rows.length>1?` (${ml.rows.length} machines have this serial.)`:""}<br>${same?"✓ Up to date.":"On Print / PDF this becomes "+will+"."}`}
-function mlShow(){const el=document.getElementById("ml-status");if(el)el.innerHTML=mlStatusText()}
+function mlShow(){const el=document.getElementById("ml-status");if(el)el.innerHTML=mlStatusText();mfSync()}
+/* ---------- Service report archive for the machine found by serial (js/files.js, supabase/files.sql) ---------- */
+let mfId=null,mfEl=null;
+function mfSync(){
+  const m=ml.state==="found"&&ml.rows.length?ml.rows[0]:null;
+  if(!m||!window.TFiles||!sb||!me){mfId=null;mfEl=null;mfAttach();return}
+  if(m.id!==mfId){
+    mfId=m.id;mfEl=document.createElement("div");
+    const label=[m.customer,m.model,m.serial].filter(Boolean).join(" · ");
+    mfEl.innerHTML=`<div class="sub" style="margin:0">Service report archive</div><p class="hint" style="margin:0 0 4px">Files saved to <b>${esc(label)}</b>${ml.rows.length>1?" (first of "+ml.rows.length+" machines with this serial)":""}. Print the report to PDF, then upload it here.</p><div class="mf-box"></div>`;
+    TFiles.archive(mfEl.querySelector(".mf-box"),sb,{machineId:m.id,label:label,userId:me.id,isAdmin:certAdmin,toast:(t)=>toast(t,5000)});
+  }
+  mfAttach()}
+function mfAttach(){const slot=document.getElementById("mf-slot");if(!slot)return;slot.hidden=!mfEl;if(mfEl&&mfEl.parentNode!==slot){slot.replaceChildren(mfEl)}else if(!mfEl)slot.replaceChildren()}
 async function mlLookup(){if(!CLOUD||!sb||!me)return;const s=(S.serial||"").trim();if(!s){ml={state:"idle",rows:[]};mlShow();return}
   ml.state="loading";mlShow();
-  const r=await sb.from("machines").select("customer,line,model,serial,last_cal,next_cal").ilike("serial",s.replace(/[%_]/g,"\\$&"));
+  const r=await sb.from("machines").select("id,customer,line,model,serial,last_cal,next_cal").ilike("serial",s.replace(/[%_]/g,"\\$&"));
   if((S.serial||"").trim()!==s)return;
   if(r.error){ml={state:"error",rows:[],err:r.error.message}}else ml={state:"found",rows:r.data||[]};mlShow()}
 async function mlUpdate(quiet){if(!CLOUD||!sb||!me)return;const s=(S.serial||"").trim(),d=certDate();

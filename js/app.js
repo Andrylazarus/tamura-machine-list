@@ -152,6 +152,7 @@
       sb.from("machines").select("brand").limit(1).then(function (res) { state.hasBrand = !res.error; }),
       sb.from("machines").select("disks").limit(1).then(function (res) { state.hasDisk = !res.error; }),
       sb.from("machines").select("created_by").limit(1).then(function (res) { state.hasCreator = !res.error; $("btnAdd").hidden = !canAdd(); }),
+      sb.from("machine_files").select("id").limit(1).then(function (res) { state.hasFiles = !res.error && !!window.TFiles; }),
       sb.rpc("people").then(function (res) { var p = {}; (res.data || []).forEach(function (u) { p[u.id] = u.name; }); if (!res.error) state.people = p; })
     ]);
     return probe.then(function () { return next(0); }).then(function (rows) {
@@ -475,6 +476,10 @@
     $("btnApprove").hidden = !(m && isAdmin() && m.status === "pending");
     if (m && m.status === "pending") $("editMeta").textContent = "Waiting for approval. " + $("editMeta").textContent;
     $("delArea").innerHTML = (m && isAdmin()) ? '<button class="btn danger" type="button" id="btnDel">' + (m.status === "pending" ? "Reject and delete" : "Delete") + '</button>' : '';
+    // Service report archive for this machine (supabase/files.sql)
+    $("mfSet").hidden = !(m && state.hasFiles);
+    if (m && state.hasFiles) TFiles.archive($("mfBox"), sb, { machineId: m._id, label: [m.customer, m.model || m.kind, m.serial].filter(Boolean).join(" · "), userId: state.user && state.user.id, isAdmin: isAdmin(), toast: toast, people: state.people });
+    else $("mfBox").innerHTML = "";
     $("dlgEdit").showModal();
     if (!m && canEdit) setTimeout(function () { $(preset.customer ? "e_kind" : "e_customer").focus(); }, 30);
   }
