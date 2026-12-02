@@ -116,7 +116,7 @@ function changeLines(c, t) {
   if (c.assignee) out.push(["Assigned to", `${who(c.assignee[0])} → ${who(c.assignee[1])}`]);
   if (c.title) out.push(["Title", `${c.title[0]} → ${c.title[1]}`]);
   // Adding CC addresses is not announced: a change to the CC list alone sends no email
-  if (c.files && fileList(c.files).length) out.push(["Files added", fileList(c.files).map((f) => f.name).join(", ")]);
+  if (c.files && fileList(c.files).length) out.push(["Service report added", fileList(c.files).map((f) => f.name).join(", ")]);
   return out;
 }
 
@@ -139,8 +139,8 @@ async function buildEmail(t, events, threadNotes) {
       if (!lines.length) continue;
       const fb = await filesBlock(fileList((ev.changes || {}).files), attachments);
       blocks.push(p(`<b>${actor}</b> updated the task:`) +
-        lines.filter(([k]) => !(k === "Files added" && fb.html)).map(([k, v]) => p(`${esc(k)}: <b>${esc(v)}</b>`, `padding-left:12px;color:${C.ink}`)).join("") +
-        (fb.html ? p("Files added:", `padding-left:12px;margin:4px 0 0`) + `<div style="padding-left:12px">${fb.html}</div>` : ""));
+        lines.filter(([k]) => !(k === "Service report added" && fb.html)).map(([k, v]) => p(`${esc(k)}: <b>${esc(v)}</b>`, `padding-left:12px;color:${C.ink}`)).join("") +
+        (fb.html ? p("Service report added:", `padding-left:12px;margin:4px 0 0`) + `<div style="padding-left:12px">${fb.html}</div>` : ""));
       textParts.push(`${nameOf(ev.actor)} updated the task:\n` + lines.map(([k, v]) => `  ${k}: ${v}`).join("\n") + (fb.text ? "\n" + fb.text : ""));
     } else if (ev.event === "note") {
       const n = threadNotes.find((x) => x.id === ev.note_id);

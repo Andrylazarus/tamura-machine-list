@@ -159,7 +159,7 @@
       h("div", { class: "t", text: t.title }),
       h("div", { class: "chips" }, isCal(t) && t.due ? workChip(t) : createdChip(t), t.category ? h("span", { class: "chip", text: t.category }) : null, t.customer ? h("span", { class: "chip", text: t.customer }) : null),
       h("div", { class: "row" }, whoNode(t), h("span", { class: "card-counts" },
-        fileCount(t) ? h("span", { class: "notes-n", title: "Attached files", text: "\u{1F4CE} " + fileCount(t) }) : null,
+        fileCount(t) ? h("span", { class: "notes-n", title: "Files in ticket updates", text: "\u{1F4CE} " + fileCount(t) }) : null,
         n ? h("span", { class: "notes-n", title: "Messages in the discussion", text: "\u{1F4AC} " + n }) : null))
     );
     el.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", t.id); e.dataTransfer.effectAllowed = "move"; });
@@ -191,7 +191,7 @@
     { k: "who", label: "Assigned to", val: t => (assigneeName(t) || "\uffff").toLowerCase(), cell: t => h("td", null, whoNode(t)) },
     { k: "work", label: "Work date", cal: true, val: t => t.due || "9999-12-31", cell: t => h("td", { class: "num" }, workChip(t) || h("span", { class: "muted", text: "Not set" })) },
     { k: "created", label: "Created", val: t => t.created_at || "", cell: t => h("td", { class: "num", title: fmtTime(t.created_at) }, createdDate(t) || "–") },
-    { k: "files", label: "Service report", val: t => -allFiles(t).length, cell: t => h("td", null, dlButton(t) || h("span", { class: "muted", text: "–" })) },
+    { k: "files", label: "Service report", val: t => -fileList(t.files).length, cell: t => h("td", null, dlButton(t) || h("span", { class: "muted", text: "–" })) },
     { k: "customer", label: "Customer", val: t => (t.customer || "\uffff").toLowerCase(), cell: t => h("td", null, t.customer || "–") }
   ];
   const colsNow = () => ALL_COLS.filter(c => !c.cal || state.sec === "calibration");
@@ -417,7 +417,7 @@
           h("span", { class: "dot" }), s.short || s.label))),
       h("div", { class: "v-sec" }, h("div", { class: "v-label", text: "Details" }),
         t.details ? h("p", { class: "v-details", text: t.details }) : h("p", { class: "v-details muted", text: "No details written." })),
-      fileList(t.files).length ? h("div", { class: "v-sec" }, h("div", { class: "v-label", text: "Attachments" }), attList(fileList(t.files))) : null,
+      fileList(t.files).length ? h("div", { class: "v-sec" }, h("div", { class: "v-label", text: "Service report" }), attList(fileList(t.files))) : null,
     ].filter(Boolean));
   }
   function closeDrawer(fromHistory) {
@@ -549,7 +549,7 @@
   // Download button for the service report (cards and the list). One file: download it; several: pick from a menu.
   function dlButton(t, compact) {
     if (!window.TFiles || !state.filesReady) return null;
-    const files = allFiles(t); if (!files.length) return null;
+    const files = fileList(t.files); if (!files.length) return null;   // service report only: files from ticket updates stay in the discussion
     const dl = (f) => TFiles.open(sb, f.path, f.name, true).catch(err => fail("Couldn't download the file", err));
     const label = files.length === 1 ? (compact ? "Download" : "Download") : (compact ? files.length + " files" : "Download (" + files.length + ")");
     return h("span", { class: "dl", role: "button", tabindex: "0", title: files.length === 1 ? "Download " + files[0].name : "Download a file",
@@ -569,7 +569,8 @@
     menu.style.top = (r.bottom + 6 + window.scrollY) + "px";
     setTimeout(() => document.addEventListener("click", function close(ev) { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener("click", close); } }), 0);
   }
-  function fileCount(t) { return fileList(t.files).length + (state.notes[t.id] || []).reduce((a, n) => a + fileList(n.files).length, 0); }
+  // Files attached to ticket updates (the discussion); the service report has its own Download button
+  function fileCount(t) { return (state.notes[t.id] || []).reduce((a, n) => a + fileList(n.files).length, 0); }
   function attItem(name, size, onOpen, onRemove, isNew) {
     return h("div", { class: "att" + (isNew ? " new" : "") },
       h("span", { class: "att-ic", text: window.TFiles ? TFiles.icon(name) : "FILE" }),
