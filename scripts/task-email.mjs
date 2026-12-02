@@ -107,11 +107,12 @@ async function filesBlock(files, attachments) {
 }
 const photoUrl = (p) => `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${p.split("/").map(encodeURIComponent).join("/")}`;
 
-function changeLines(c) {
+function changeLines(c, t) {
   const out = [];
   if (c.status) out.push(["Status", `${STATUS[c.status[0]] || c.status[0]} → ${STATUS[c.status[1]] || c.status[1]}`]);
   // Priority is not shown in emails: a priority change alone sends no email
-  // Tasks no longer have a due date on the board: due date changes are not announced
+  // Only calibration tasks use the date (as the work date); other tasks have no due date on the board
+  if (c.due && t && t.category === "Calibration") out.push(["Work date", `${fmtDate(c.due[0])} → ${fmtDate(c.due[1])}`]);
   if (c.assignee) out.push(["Assigned to", `${who(c.assignee[0])} → ${who(c.assignee[1])}`]);
   if (c.title) out.push(["Title", `${c.title[0]} → ${c.title[1]}`]);
   // Adding CC addresses is not announced: a change to the CC list alone sends no email
@@ -134,7 +135,7 @@ async function buildEmail(t, events, threadNotes) {
       blocks.push(p(`<b>${actor}</b> created this task.`));
       textParts.push(`${nameOf(ev.actor)} created this task (${when}).`);
     } else if (ev.event === "updated") {
-      const lines = changeLines(ev.changes || {});
+      const lines = changeLines(ev.changes || {}, t);
       if (!lines.length) continue;
       const fb = await filesBlock(fileList((ev.changes || {}).files), attachments);
       blocks.push(p(`<b>${actor}</b> updated the task:`) +
@@ -170,6 +171,7 @@ async function buildEmail(t, events, threadNotes) {
   const facts = [
     ["Status", STATUS[t.status] || t.status],
     ["Created", t.created_at ? new Date(t.created_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "–"],
+    t.category === "Calibration" ? ["Work date", t.due ? fmtDate(t.due) : "Not set"] : null,
     ["Assigned to", assigneeOf(t)]
   ].filter(Boolean);
   const STATUS_COLOR = { todo: "#4b5563", progress: "#1f56c9", waiting: "#b45309", done: "#15803d" };
