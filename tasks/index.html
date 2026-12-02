@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="board.css?v=20261202f">
+<link rel="stylesheet" href="board.css?v=20261202h">
 </head>
 <body data-page="tasks">
 <div class="gate" id="gate">
@@ -67,7 +67,7 @@
       <option value="">Status: all</option>
       <option value="open">Open (not done)</option>
     </select>
-    <select class="field" id="fPri" aria-label="Priority">
+    <select class="field" id="fPri" aria-label="Priority" hidden>
       <option value="">Priority: all</option>
       <option value="high">High</option>
       <option value="medium">Medium</option>
@@ -110,7 +110,7 @@
       <label class="f" id="lStatus">Status
         <select class="field" id="fStatus"></select>
       </label>
-      <label class="f" id="lPriority">Priority
+      <label class="f" id="lPriority" hidden>Priority
         <select class="field" id="fPriority">
           <option value="high">High</option>
           <option value="medium">Medium</option>
@@ -185,6 +185,6 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="../js/files.js?v=20261202a"></script>
-<script src="board.js?v=20261202g"></script>
+<script src="board.js?v=20261202h"></script>
 </body>
 </html>

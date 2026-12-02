@@ -134,8 +134,8 @@
   }
   function card(t) {
     const n = (state.notes[t.id] || []).length;
-    const el = h("button", { class: "card p-" + (t.priority || "medium"), type: "button", draggable: "true", onclick: () => openDrawer(t) },
-      h("div", { class: "row" }, h("span", { class: "code", text: codeOf(t) }), h("span", { class: "chip", text: PRI_LABEL[t.priority] || "Medium" })),
+    const el = h("button", { class: "card st-" + (t.status || "todo"), type: "button", draggable: "true", onclick: () => openDrawer(t) },
+      h("div", { class: "row" }, h("span", { class: "code", text: codeOf(t) }), dlButton(t, true)),
       h("div", { class: "t", text: t.title }),
       h("div", { class: "chips" }, dueChip(t), t.category ? h("span", { class: "chip", text: t.category }) : null, t.customer ? h("span", { class: "chip", text: t.customer }) : null),
       h("div", { class: "row" }, whoNode(t), h("span", { class: "card-counts" },
@@ -169,7 +169,7 @@
     { k: "status", label: "Status", val: t => STATUSES.findIndex(s => s.id === t.status) },
     { k: "who", label: "Assigned to", val: t => (assigneeName(t) || "\uffff").toLowerCase() },
     { k: "due", label: "Due", val: t => t.due || "9999-12-31" },
-    { k: "priority", label: "Priority", val: t => ({ high: 0, medium: 1, low: 2 })[t.priority] ?? 1 },
+    { k: "files", label: "Service report", val: t => -allFiles(t).length },
     { k: "customer", label: "Customer", val: t => (t.customer || "\uffff").toLowerCase() }
   ];
   function sortList(list) {
@@ -193,7 +193,7 @@
         h("td", null, h("span", { class: "status-pill", style: "color:" + s.color + ";border:1px solid currentColor", text: s.label })),
         h("td", null, whoNode(t)),
         h("td", { class: "num" }, dueChip(t) || "–"),
-        h("td", null, PRI_LABEL[t.priority] || "Medium"),
+        h("td", null, dlButton(t) || h("span", { class: "muted", text: "–" })),
         h("td", null, t.customer || "–")));
     }
     return h("div", { class: "list-wrap" }, h("table", { class: "list" },
@@ -239,10 +239,10 @@
         h("div", { class: "day-items" }, days[d].sort((a, b) => order(a).localeCompare(order(b))).map(t => {
           const who = assigneeName(t);
           const meta = [t.customer, who + (t.assignee === state.me ? " (you)" : "")].filter(Boolean).join(" · ");
-          return h("button", { class: "ev" + (isAct(t) ? "" : " deadline p-" + t.priority), type: "button", onclick: () => openDrawer(t) },
+          return h("button", { class: "ev" + (isAct(t) ? "" : " deadline"), type: "button", onclick: () => openDrawer(t) },
             h("span", { class: "time", text: isAct(t) ? timeRange(t) : "Deadline" }),
             h("span", null, h("div", { class: "t", text: t.title }), meta ? h("div", { class: "m", text: meta }) : null),
-            h("span", { class: "tag", text: isAct(t) ? (t.category || "Activity") : (PRI_LABEL[t.priority] || "Medium") + " · " + (STATUSES.find(s => s.id === t.status) || {}).label }));
+            h("span", { class: "tag", text: isAct(t) ? (t.category || "Activity") : (STATUSES.find(s => s.id === t.status) || {}).label }));
         })));
     }));
   }
@@ -303,7 +303,7 @@
     drawerKind = k;
     const act = k === "activity";
     document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kind === k)));
-    $("lStatus").hidden = act; $("lPriority").hidden = act;
+    $("lStatus").hidden = act; $("lPriority").hidden = true;
     $("lStart").hidden = !act; $("lEnd").hidden = !act;
     $("lDue").textContent = act ? "Date" : "Due date";
     $("lTitle").textContent = act ? "Activity" : "Task";
@@ -373,7 +373,6 @@
   }
   function renderView(t) {
     const st = STATUSES.find(s => s.id === t.status), who = assigneeName(t);
-    const pri = t.priority || "medium";
     const prop = (label, ...val) => h("div", { class: "v-prop" }, h("dt", { text: label }), h("dd", null, ...val));
     const n = t.due ? dayDiff(t.due) : null;
     const dueText = !t.due ? "No due date" : fmtDue(t.due) + (t.status === "done" ? "" : n < 0 ? " · overdue " + (-n) + "d" : n === 0 ? " · today" : n <= 2 ? " · in " + n + "d" : "");
@@ -382,7 +381,7 @@
       h("div", { class: "v-top" },
         h("div", { class: "v-badges" }, h("span", { class: "code", text: codeOf(t) }),
           st ? h("span", { class: "v-badge", style: "--c:" + st.color, text: st.label }) : null,
-          h("span", { class: "v-badge pri-" + pri, text: (PRI_LABEL[pri] || "Medium") + " priority" })),
+          ),
         h("button", { class: "btn", type: "button", text: "✎ Edit", onclick: () => { setMode(false); $("fTitle").focus(); } })),
       h("h3", { class: "v-title", text: t.title }),
       h("dl", { class: "v-props" },
@@ -453,7 +452,7 @@
     if (act && $("fStart").value && $("fEnd").value && $("fEnd").value <= $("fStart").value) { $("fEnd").focus(); return toast("End time must be after the start time."); }
     const row = {
       kind: drawerKind, start_time: act ? ($("fStart").value || null) : null, end_time: act ? ($("fEnd").value || null) : null,
-      title, details: $("fDesc").value.trim(), status: act ? (current() ? current().status : "todo") : $("fStatus").value, priority: act ? "medium" : $("fPriority").value,
+      title, details: $("fDesc").value.trim(), status: act ? (current() ? current().status : "todo") : $("fStatus").value, priority: (current() && current().priority) || "medium",   // priority is no longer shown or edited
       due: $("fDue").value || null, category: $("fCategory").value, customer: $("fCustomer").value.trim(),
       assignee: a && a !== OTHER ? a : null, assignee_label: a === OTHER ? $("fAssigneeLabel").value.trim() : ""
     };
@@ -522,6 +521,34 @@
   // ---------- File attachments (bucket "service-files", private; js/files.js) ----------
   let formFiles = [], formNew = [], formRemoved = [], noteNew = [];
   function fileList(v) { return Array.isArray(v) ? v.filter(f => f && typeof f.path === "string") : []; }
+  // All files of a task: its own attachments first, then files from the discussion (newest first)
+  function allFiles(t) {
+    const notes = (state.notes[t.id] || []).slice().sort((a, b) => a.created_at < b.created_at ? 1 : -1);
+    return fileList(t.files).concat(...notes.map(n => fileList(n.files)));
+  }
+  // Download button for the service report (cards and the list). One file: download it; several: pick from a menu.
+  function dlButton(t, compact) {
+    if (!window.TFiles || !state.filesReady) return null;
+    const files = allFiles(t); if (!files.length) return null;
+    const dl = (f) => TFiles.open(sb, f.path, f.name, true).catch(err => fail("Couldn't download the file", err));
+    const label = files.length === 1 ? (compact ? "Download" : "Download") : (compact ? files.length + " files" : "Download (" + files.length + ")");
+    return h("span", { class: "dl", role: "button", tabindex: "0", title: files.length === 1 ? "Download " + files[0].name : "Download a file",
+      onclick: (e) => { e.stopPropagation(); e.preventDefault(); files.length === 1 ? dl(files[0]) : dlMenu(e.currentTarget, files, dl); },
+      onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); e.currentTarget.click(); } } },
+      h("span", { class: "dl-ic", "aria-hidden": "true", text: "\u2B07" }), label);
+  }
+  function dlMenu(anchor, files, dl) {
+    document.querySelectorAll(".dl-menu").forEach(m => m.remove());
+    const r = anchor.getBoundingClientRect();
+    const menu = h("div", { class: "dl-menu", role: "menu" }, files.map(f => h("button", { type: "button", role: "menuitem", class: "dl-item",
+      onclick: (e) => { e.stopPropagation(); menu.remove(); dl(f); } },
+      h("span", { class: "att-ic", text: TFiles.icon(f.name) }), h("span", { class: "dl-name", text: f.name }), h("span", { class: "att-size", text: TFiles.size(f.size) }))));
+    document.body.append(menu);
+    const w = menu.offsetWidth;
+    menu.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + "px";
+    menu.style.top = (r.bottom + 6 + window.scrollY) + "px";
+    setTimeout(() => document.addEventListener("click", function close(ev) { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener("click", close); } }), 0);
+  }
   function fileCount(t) { return fileList(t.files).length + (state.notes[t.id] || []).reduce((a, n) => a + fileList(n.files).length, 0); }
   function attItem(name, size, onOpen, onRemove, isNew) {
     return h("div", { class: "att" + (isNew ? " new" : "") },

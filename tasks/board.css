@@ -466,3 +466,15 @@ button.att-name:hover { text-decoration: underline; }
 .add-note .att-list { margin-bottom: 8px; }
 .card-counts { display: inline-flex; gap: 8px; }
 .drawer.viewing #filesWrap { display: none; }
+/* Priority removed (Dec 2026): card edge follows the status; download button for the service report */
+.card.st-todo { border-left-color: var(--muted); }
+.card.st-progress { border-left-color: var(--accent); }
+.card.st-waiting { border-left-color: var(--warn); }
+.card.st-done { border-left-color: var(--ok); }
+.dl { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--accent); background: var(--accent-soft, var(--lane)); border: 1px solid transparent; border-radius: 999px; padding: 3px 10px; cursor: pointer; white-space: nowrap; line-height: 1.4; }
+.dl:hover, .dl:focus-visible { border-color: var(--accent); outline: none; }
+.dl-ic { font-size: 11px; }
+.dl-menu { position: absolute; z-index: 80; min-width: 260px; max-width: min(380px, calc(100vw - 16px)); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); padding: 6px; display: grid; gap: 2px; }
+.dl-item { all: unset; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 7px; cursor: pointer; }
+.dl-item:hover, .dl-item:focus-visible { background: var(--lane); }
+.dl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
