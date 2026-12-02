@@ -159,7 +159,9 @@
 
   function init() {
     H = window.ATT_HOOK;
-    if (!H || !H.isAdmin()) return;
+    // Hidden for now (Dec 2026). Set to true to show the "Import WhatsApp" button to admins again.
+    var ENABLED = false;
+    if (!ENABLED || !H || !H.isAdmin()) return;
     $("btnWa").hidden = false;
     $("btnWa").addEventListener("click", function () { reset(); $("dlgWa").showModal(); });
     $("dlgWa").addEventListener("click", function (e) { if (e.target.closest("[data-close]") || e.target === this) this.close(); });
