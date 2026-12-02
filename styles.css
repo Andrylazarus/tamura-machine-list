@@ -466,3 +466,50 @@ table.daily .nextline b{color:var(--fg);font-weight:600}
   table.daily td[data-l="Customer"]{min-width:140px;max-width:240px}
 }
 @media (max-width:720px){table.daily .d-only{display:none}}
+
+/* ---------- Header v2 (built by js/config.js): icon links, avatar menu, phone menu ---------- */
+body.nv2 .appbar{background:linear-gradient(180deg,#121c2b,var(--bar));box-shadow:0 1px 0 var(--bar-line),0 6px 18px rgba(8,13,22,.18)}
+body.nv2 .appbar-in{min-height:60px;gap:18px}
+body.nv2 .logo{padding-right:16px;border-right:1px solid var(--bar-line);height:32px}
+body.nv2 .mark{box-shadow:inset 0 0 0 1px rgba(255,255,255,.15),0 2px 6px rgba(31,86,201,.45)}
+body.nv2 .mainnav{align-self:center;gap:4px}
+body.nv2 .mainnav a{gap:8px;height:36px;padding:0 12px;border:0;border-radius:8px;font-size:13.5px;color:var(--bar-muted);transition:background .15s,color .15s}
+body.nv2 .mainnav a:hover{background:rgba(255,255,255,.06);color:var(--bar-fg)}
+body.nv2 .mainnav a[aria-current="page"]{background:rgba(122,162,255,.16);color:#fff;box-shadow:inset 0 0 0 1px rgba(122,162,255,.28)}
+body.nv2 .mainnav a[aria-current="page"] .nv-i{color:#9db8ff}
+body.nv2 .nv-i{width:17px;height:17px;flex:none;opacity:.9}
+body.nv2 .mainnav .beta{margin-left:0}
+body.nv2 .nv-page,body.nv2 .nv-burger{display:none}
+body.nv2 .nv-hide{display:none!important}
+body.nv2 .account{position:relative;gap:0}
+.nv-ava{display:inline-flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;border-radius:999px;border:1px solid var(--bar-line);background:rgba(255,255,255,.04);color:var(--bar-fg)}
+.nv-ava:hover,.nv-ava[aria-expanded="true"]{border-color:var(--bar-muted);background:rgba(255,255,255,.08)}
+.nv-ini{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#3b6fe0,#1f56c9);color:#fff;font-size:12px;font-weight:700;letter-spacing:.02em}
+.nv-ini.lg{width:40px;height:40px;font-size:14px;flex:none}
+.nv-car{width:14px;height:14px;color:var(--bar-muted)}
+.nv-menu{position:absolute;right:0;top:calc(100% + 10px);width:264px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;z-index:40}
+.nv-mh{display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--line-2);background:var(--surface-2)}
+.nv-mt{display:grid;gap:2px;min-width:0}
+.nv-mail{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nv-role{font-size:12px;color:var(--muted)}
+.nv-mi{display:grid;padding:6px}
+.nv-menu .nv-item{display:flex;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:8px;color:var(--fg);padding:10px 10px;font-size:13.5px;font-weight:500}
+.nv-menu .nv-item:hover{background:var(--surface-2)}
+.nv-menu .nv-item.out{color:var(--bad)}
+.nv-menu .nv-item[hidden]{display:none!important}
+@media (max-width:1100px) and (min-width:721px){body.nv2 .mainnav a .nv-t{display:none}body.nv2 .mainnav a .beta{display:none}body.nv2 .mainnav a{padding:0 10px}body.nv2 .mainnav a[aria-current="page"] .nv-t{display:inline}}
+@media (max-width:720px){
+  body.nv2 .appbar-in{flex-wrap:nowrap;min-height:56px;padding-top:0;gap:10px}
+  body.nv2 .logo{border-right:0;padding-right:0}
+  body.nv2 .nv-burger{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid var(--bar-line);background:rgba(255,255,255,.04);color:var(--bar-fg);flex:none}
+  body.nv2 .nv-burger svg{width:20px;height:20px}
+  body.nv2 .nv-page{display:block;font-weight:600;font-size:16px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+  body.nv2 .mainnav{display:none;position:absolute;left:0;right:0;top:100%;height:auto;margin:0;flex-direction:column;gap:2px;padding:8px max(12px,env(safe-area-inset-left,0px)) 12px;background:var(--bar);border-bottom:1px solid var(--bar-line);box-shadow:0 18px 30px rgba(8,13,22,.35);overflow:visible}
+  body.nv2 .appbar.nv-open .mainnav{display:flex}
+  body.nv2 .mainnav a{height:46px;padding:0 12px!important;font-size:15px}
+  body.nv2 .mainnav a .nv-t{display:inline}
+  body.nv2 .account{margin-left:0}
+  .nv-car{display:none}
+  .nv-ava{padding:3px;border:0;background:none}
+  .nv-menu{position:fixed;right:10px;left:auto;top:62px;width:min(300px,calc(100vw - 20px))}
+}

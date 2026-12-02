@@ -131,3 +131,92 @@ window.APP_IS_OWNER = async function (email) {
     if (spot) spot.insertBefore(nav, spot.firstChild);
   });
 })();
+
+// ---------- App bar (header) on Home, Machines, Stock, Daily report, Attendance ----------
+// Desktop: section links with icons, account menu behind the avatar. Phone: logo + page name + menu button.
+(function () {
+  var ICON = {
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+    machines: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    stock: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
+    daily: '<path d="M9 4h6M8 4H6a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1h-2"/><path d="M9 11h6M9 15h4"/>',
+    attendance: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+    calibration: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+    transport: '<path d="M3 16V7a1 1 0 0 1 1-1h10v10M14 9h4l3 4v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+    tasks: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11"/>',
+    schedule: '<path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>'
+  };
+  function keyOf(href) { var m = String(href || "").match(/(home|stock|daily|attendance|calibration|transport|tasks|schedule)\/?$/); return m ? m[1] : "machines"; }
+  function svg(k) { return '<svg class="nv-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[k] || ICON.home) + '</svg>'; }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    var bar = document.querySelector(".appbar"), inner = bar && bar.querySelector(".appbar-in"), nav = bar && bar.querySelector(".mainnav");
+    if (!inner || !nav) return;
+    document.body.classList.add("nv2");
+
+    // Icons in front of every section link
+    nav.querySelectorAll("a").forEach(function (a) {
+      if (a.querySelector(".nv-i")) return;
+      a.insertAdjacentHTML("afterbegin", svg(keyOf(a.pathname || a.getAttribute("href"))));
+      var t = document.createElement("span"); t.className = "nv-t";
+      Array.prototype.slice.call(a.childNodes).forEach(function (n) { if (n.nodeType === 3 && n.textContent.trim()) { t.textContent = n.textContent.trim(); a.replaceChild(t, n); } });
+    });
+
+    // Page name beside the logo (phone)
+    var cur = nav.querySelector('a[aria-current="page"] .nv-t');
+    var logo = inner.querySelector(".logo");
+    if (logo && cur) { var pt = document.createElement("span"); pt.className = "nv-page"; pt.textContent = cur.textContent; logo.insertAdjacentElement("afterend", pt); }
+
+    // Account: avatar button with a menu (email, role, Users, Log out)
+    var acct = inner.querySelector(".account");
+    if (acct) {
+      var email = acct.querySelector("#userEmail"), role = acct.querySelector("#userRole");
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.className = "nv-ava"; btn.setAttribute("aria-haspopup", "menu"); btn.setAttribute("aria-expanded", "false"); btn.title = "Account";
+      btn.innerHTML = '<span class="nv-ini">·</span><svg class="nv-car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+      var menu = document.createElement("div");
+      menu.className = "nv-menu"; menu.setAttribute("role", "menu"); menu.hidden = true;
+      var headEl = document.createElement("div"); headEl.className = "nv-mh";
+      headEl.innerHTML = '<span class="nv-ini lg">·</span><div class="nv-mt"><b class="nv-mail"></b><span class="nv-role"></span></div>';
+      menu.appendChild(headEl);
+      var items = document.createElement("div"); items.className = "nv-mi";
+      acct.querySelectorAll("button").forEach(function (b) {
+        if (b === btn) return;
+        b.classList.add("nv-item");
+        if (b.hasAttribute("data-logout")) b.classList.add("out");
+        items.appendChild(b);
+      });
+      menu.appendChild(items);
+      var who = acct.querySelector(".who"); if (who) who.classList.add("nv-hide");
+      acct.appendChild(btn); acct.appendChild(menu);
+      function sync() {
+        var e = (email && email.textContent || "").trim(), r = (role && role.textContent || "").trim();
+        var local = e.split("@")[0].replace(/[._-]+/g, " ").replace(/\d+/g, " ").trim();
+        var ini = local ? local.split(/\s+/).slice(0, 2).map(function (w) { return w[0].toUpperCase(); }).join("") : "·";
+        menu.querySelectorAll(".nv-ini").forEach(function (x) { x.textContent = ini; });
+        btn.querySelector(".nv-ini").textContent = ini;
+        menu.querySelector(".nv-mail").textContent = e;
+        menu.querySelector(".nv-role").textContent = r ? r.charAt(0).toUpperCase() + r.slice(1) : "";
+        btn.setAttribute("aria-label", "Account " + e);
+      }
+      sync();
+      if (email && window.MutationObserver) new MutationObserver(sync).observe(email, { childList: true, characterData: true, subtree: true });
+      if (role && window.MutationObserver) new MutationObserver(sync).observe(role, { childList: true, characterData: true, subtree: true });
+      function openMenu(on) { menu.hidden = !on; btn.setAttribute("aria-expanded", String(on)); if (on) closeNav(); }
+      btn.addEventListener("click", function (e) { e.stopPropagation(); openMenu(menu.hidden); });
+      menu.addEventListener("click", function (e) { if (e.target.closest("button")) openMenu(false); });
+      document.addEventListener("click", function (e) { if (!menu.hidden && !menu.contains(e.target)) openMenu(false); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") openMenu(false); });
+    }
+
+    // Phone: menu button opens the section list as a panel under the header
+    var mb = document.createElement("button");
+    mb.type = "button"; mb.className = "nv-burger"; mb.setAttribute("aria-label", "Menu"); mb.setAttribute("aria-expanded", "false");
+    mb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+    inner.insertBefore(mb, inner.firstChild);
+    function closeNav() { bar.classList.remove("nv-open"); mb.setAttribute("aria-expanded", "false"); }
+    mb.addEventListener("click", function (e) { e.stopPropagation(); var on = !bar.classList.contains("nv-open"); bar.classList.toggle("nv-open", on); mb.setAttribute("aria-expanded", String(on)); });
+    document.addEventListener("click", function (e) { if (bar.classList.contains("nv-open") && !nav.contains(e.target)) closeNav(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeNav(); });
+  });
+})();
