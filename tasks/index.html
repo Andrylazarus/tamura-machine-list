@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="board.css?v=20261202j">
+<link rel="stylesheet" href="board.css?v=20261202k">
 </head>
 <body data-page="tasks">
 <div class="gate" id="gate">
@@ -54,8 +54,8 @@
   </nav>
   <section class="stats" aria-label="Summary">
     <button class="stat" type="button" data-quick="open" aria-pressed="false"><span class="k">Open tasks</span><span class="v" id="sOpen">–</span></button>
-    <button class="stat crit" type="button" data-quick="overdue" aria-pressed="false"><span class="k">Overdue</span><span class="v" id="sOver">–</span></button>
-    <button class="stat warn" type="button" data-quick="week" aria-pressed="false"><span class="k">Due in 7 days</span><span class="v" id="sWeek">–</span></button>
+    <button class="stat" type="button" data-quick="progress" aria-pressed="false"><span class="k">In progress</span><span class="v" id="sOver">–</span></button>
+    <button class="stat warn" type="button" data-quick="new" aria-pressed="false"><span class="k">New in 7 days</span><span class="v" id="sWeek">–</span></button>
     <button class="stat ok" type="button" data-quick="mine" aria-pressed="false"><span class="k">Assigned to me</span><span class="v" id="sMine">–</span></button>
   </section>
 
@@ -189,6 +189,6 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="../js/files.js?v=20261202a"></script>
-<script src="board.js?v=20261202i"></script>
+<script src="board.js?v=20261202k"></script>
 </body>
 </html>

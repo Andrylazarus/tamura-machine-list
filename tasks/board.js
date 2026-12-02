@@ -36,6 +36,10 @@
   function dayDiff(due) { if (!due) return null; const [y, m, d] = due.split("-").map(Number); const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, d) - t) / 86400000); }
   function fmtDue(due) { const [y, m, d] = due.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "short" }); }
   function fmtTime(iso) { return iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; }
+  // Tasks show the date they were created (no due dates any more); activities keep their date
+  function createdDate(t) { return t.created_at ? new Date(t.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : ""; }
+  function createdChip(t) { return t.created_at ? h("span", { class: "chip", title: "Created " + fmtTime(t.created_at), text: createdDate(t) }) : null; }
+  const ageDays = (t) => t.created_at ? Math.floor((Date.now() - new Date(t.created_at).getTime()) / 86400000) : 9999;
   function dueChip(t) {
     if (!t.due) return null;
     const n = dayDiff(t.due);
@@ -105,8 +109,8 @@
       if (state.who === "none" && (t.assignee || t.assignee_label)) return false;
       if (state.who && state.who !== "none" && t.assignee !== state.who) return false;
       if (state.quick === "open" && t.status === "done") return false;
-      if (state.quick === "overdue" && !(t.status !== "done" && t.due && dayDiff(t.due) < 0)) return false;
-      if (state.quick === "week") { const n = dayDiff(t.due); if (t.status === "done" || n == null || n < 0 || n > 7) return false; }
+      if (state.quick === "progress" && t.status !== "progress") return false;
+      if (state.quick === "new" && !(t.status !== "done" && ageDays(t) < 7)) return false;
       if (state.quick === "mine" && !isMine(t)) return false;
       if (q) {
         const hay = [t.title, t.details, t.customer, t.category, assigneeName(t), codeOf(t), ...(state.notes[t.id] || []).map(n => n.body)].join(" ").toLowerCase();
@@ -114,9 +118,7 @@
       }
       return true;
     }).sort((a, b) => {
-      const ad = a.due || "9999", bd = b.due || "9999";
-      if (ad !== bd) return ad < bd ? -1 : 1;
-      return (PRI_RANK[a.priority] ?? 1) - (PRI_RANK[b.priority] ?? 1);
+      return (b.created_at || "") < (a.created_at || "") ? -1 : (b.created_at || "") > (a.created_at || "") ? 1 : 0;   // newest first
     });
   }
   function renderStats() {
@@ -135,8 +137,8 @@
     setText("secNCal", String(allOpen.filter(isCal).length));
     document.querySelectorAll("[data-sec]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.sec === state.sec)));
     setText("sOpen", open.length);
-    setText("sOver", open.filter(t => t.due && dayDiff(t.due) < 0).length);
-    setText("sWeek", open.filter(t => { const n = dayDiff(t.due); return n != null && n >= 0 && n <= 7; }).length);
+    setText("sOver", open.filter(t => t.status === "progress").length);
+    setText("sWeek", open.filter(t => ageDays(t) < 7).length);
     setText("sMine", open.filter(isMine).length);
     document.querySelectorAll("[data-quick]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.quick === state.quick)));
   }
@@ -145,7 +147,7 @@
     const el = h("button", { class: "card st-" + (t.status || "todo"), type: "button", draggable: "true", onclick: () => openDrawer(t) },
       h("div", { class: "row" }, h("span", { class: "code", text: codeOf(t) }), dlButton(t, true)),
       h("div", { class: "t", text: t.title }),
-      h("div", { class: "chips" }, dueChip(t), t.category ? h("span", { class: "chip", text: t.category }) : null, t.customer ? h("span", { class: "chip", text: t.customer }) : null),
+      h("div", { class: "chips" }, createdChip(t), t.category ? h("span", { class: "chip", text: t.category }) : null, t.customer ? h("span", { class: "chip", text: t.customer }) : null),
       h("div", { class: "row" }, whoNode(t), h("span", { class: "card-counts" },
         fileCount(t) ? h("span", { class: "notes-n", title: "Attached files", text: "\u{1F4CE} " + fileCount(t) }) : null,
         n ? h("span", { class: "notes-n", title: "Messages in the discussion", text: "\u{1F4AC} " + n }) : null))
@@ -176,7 +178,7 @@
     { k: "title", label: "Task", val: t => (t.title || "").toLowerCase() },
     { k: "status", label: "Status", val: t => STATUSES.findIndex(s => s.id === t.status) },
     { k: "who", label: "Assigned to", val: t => (assigneeName(t) || "\uffff").toLowerCase() },
-    { k: "due", label: "Due", val: t => t.due || "9999-12-31" },
+    { k: "created", label: "Created", val: t => t.created_at || "" },
     { k: "files", label: "Service report", val: t => -allFiles(t).length },
     { k: "customer", label: "Customer", val: t => (t.customer || "\uffff").toLowerCase() }
   ];
@@ -200,7 +202,7 @@
         h("td", null, h("b", { text: t.title })),
         h("td", null, h("span", { class: "status-pill", style: "color:" + s.color + ";border:1px solid currentColor", text: s.label })),
         h("td", null, whoNode(t)),
-        h("td", { class: "num" }, dueChip(t) || "–"),
+        h("td", { class: "num", title: fmtTime(t.created_at) }, createdDate(t) || "–"),
         h("td", null, dlButton(t) || h("span", { class: "muted", text: "–" })),
         h("td", null, t.customer || "–")));
     }
@@ -257,7 +259,7 @@
   const mobile = window.matchMedia("(max-width: 700px)");
   mobile.addEventListener("change", () => render());
   // "Filtered by" bar: every active filter as a chip with ✕, plus Clear filters
-  const QUICK_LABEL = { open: "Open tasks", overdue: "Overdue", week: "Due in 7 days", mine: "Assigned to me" };
+  const QUICK_LABEL = { open: "Open tasks", progress: "In progress", new: "New in 7 days", mine: "Assigned to me" };
   function renderActiveFilters() {
     const bar = $("activeFilters"); if (!bar) return;
     const chips = [];
@@ -315,6 +317,7 @@
     $("lStatus").hidden = act; $("lPriority").hidden = true;
     $("lStart").hidden = !act; $("lEnd").hidden = !act;
     $("lDue").textContent = act ? "Date" : "Due date";
+    $("fDue").closest("label").hidden = !act;   // tasks have no due date any more
     $("lTitle").textContent = act ? "Activity" : "Task";
     $("fDue").required = act;
     // Customer is required for tasks; schedule activities (meetings, training) may have none
@@ -395,7 +398,7 @@
       h("h3", { class: "v-title", text: t.title }),
       h("dl", { class: "v-props" },
         prop("Assigned to", who ? h("span", { class: "who" }, h("span", { class: "ini", text: initials(who) }), h("span", { text: who + (t.assignee === state.me ? " (you)" : "") })) : h("span", { class: "muted", text: "Unassigned" })),
-        prop("Due date", h("span", { class: t.status !== "done" && n != null && n < 0 ? "v-over" : t.status !== "done" && n != null && n <= 2 ? "v-soon" : "", text: dueText })),
+        isAct(t) ? prop("Date", h("span", { text: dueText })) : prop("Created", h("span", { text: fmtTime(t.created_at) + (personName(t.created_by) ? " by " + personName(t.created_by) : "") })),
         prop("Customer", t.customer || "–"),
         prop("Category", t.category || "–"),
         ccList.length ? prop("CC", ccList.join(", ")) : null),
@@ -462,7 +465,7 @@
     const row = {
       kind: drawerKind, start_time: act ? ($("fStart").value || null) : null, end_time: act ? ($("fEnd").value || null) : null,
       title, details: $("fDesc").value.trim(), status: act ? (current() ? current().status : "todo") : $("fStatus").value, priority: (current() && current().priority) || "medium",   // priority is no longer shown or edited
-      due: $("fDue").value || null, category: $("fCategory").value, customer: $("fCustomer").value.trim(),
+      due: act ? ($("fDue").value || null) : ((current() && current().due) || null), category: $("fCategory").value, customer: $("fCustomer").value.trim(),
       assignee: a && a !== OTHER ? a : null, assignee_label: a === OTHER ? $("fAssigneeLabel").value.trim() : ""
     };
     if (state.ccReady && $("ccPick") && !act) {

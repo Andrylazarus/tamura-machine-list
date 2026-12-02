@@ -111,7 +111,7 @@ function changeLines(c) {
   const out = [];
   if (c.status) out.push(["Status", `${STATUS[c.status[0]] || c.status[0]} → ${STATUS[c.status[1]] || c.status[1]}`]);
   // Priority is not shown in emails: a priority change alone sends no email
-  if (c.due) out.push(["Due date", `${fmtDate(c.due[0])} → ${fmtDate(c.due[1])}`]);
+  // Tasks no longer have a due date on the board: due date changes are not announced
   if (c.assignee) out.push(["Assigned to", `${who(c.assignee[0])} → ${who(c.assignee[1])}`]);
   if (c.title) out.push(["Title", `${c.title[0]} → ${c.title[1]}`]);
   // Adding CC addresses is not announced: a change to the CC list alone sends no email
@@ -169,7 +169,7 @@ async function buildEmail(t, events, threadNotes) {
   const subject = `[${code(t)}] ${t.title}`;
   const facts = [
     ["Status", STATUS[t.status] || t.status],
-    ["Due", t.due ? fmtDate(t.due) : "No due date"],
+    ["Created", t.created_at ? new Date(t.created_at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "–"],
     ["Assigned to", assigneeOf(t)]
   ].filter(Boolean);
   const STATUS_COLOR = { todo: "#4b5563", progress: "#1f56c9", waiting: "#b45309", done: "#15803d" };
