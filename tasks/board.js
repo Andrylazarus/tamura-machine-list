@@ -160,7 +160,26 @@
     }
     return h("div", null, tabs, board);
   }
+  // List view: click a column heading to sort by it, click again to reverse
+  const SORT_COLS = [
+    { k: "num", label: "ID", val: t => t.num || 0 },
+    { k: "title", label: "Task", val: t => (t.title || "").toLowerCase() },
+    { k: "status", label: "Status", val: t => STATUSES.findIndex(s => s.id === t.status) },
+    { k: "who", label: "Assigned to", val: t => (assigneeName(t) || "\uffff").toLowerCase() },
+    { k: "due", label: "Due", val: t => t.due || "9999-12-31" },
+    { k: "priority", label: "Priority", val: t => ({ high: 0, medium: 1, low: 2 })[t.priority] ?? 1 },
+    { k: "customer", label: "Customer", val: t => (t.customer || "\uffff").toLowerCase() }
+  ];
+  function sortList(list) {
+    const c = SORT_COLS.find(x => x.k === state.sortK); if (!c) return list;
+    const dir = state.sortDir === "desc" ? -1 : 1;
+    return list.map((t, i) => [t, i]).sort((a, b) => {
+      const x = c.val(a[0]), y = c.val(b[0]);
+      return (x < y ? -1 : x > y ? 1 : a[1] - b[1]) * dir;
+    }).map(p => p[0]);
+  }
   function renderList(list) {
+    list = sortList(list);
     const st = Object.fromEntries(STATUSES.map(s => [s.id, s]));
     const body = h("tbody");
     if (!list.length) body.append(h("tr", null, h("td", { colspan: "7", style: "color:var(--muted);text-align:center;padding:24px", text: "No tasks match these filters." })));
@@ -176,7 +195,13 @@
         h("td", null, t.customer || "–")));
     }
     return h("div", { class: "list-wrap" }, h("table", { class: "list" },
-      h("thead", null, h("tr", null, ["ID", "Task", "Status", "Assigned to", "Due", "Priority", "Customer"].map(x => h("th", { text: x })))), body));
+      h("thead", null, h("tr", null, SORT_COLS.map(c => {
+        const on = state.sortK === c.k;
+        return h("th", { "aria-sort": on ? (state.sortDir === "desc" ? "descending" : "ascending") : "none" },
+          h("button", { type: "button", class: "sort" + (on ? " on" : ""), title: "Sort by " + c.label,
+            onclick: () => { if (on) state.sortDir = state.sortDir === "desc" ? "asc" : "desc"; else { state.sortK = c.k; state.sortDir = "asc"; } render(); } },
+            c.label, h("span", { class: "arr", "aria-hidden": "true", text: on ? (state.sortDir === "desc" ? "\u25BC" : "\u25B2") : "\u2195" })));
+      }))), body));
   }
   function dayLabel(d) {
     const n = dayDiff(d);
