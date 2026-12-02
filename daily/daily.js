@@ -305,16 +305,16 @@
   function rowHtml(m) {
     var time = m.start ? m.start + (m.end ? "–" + m.end : "") : "", h = fmtHours(hours(m)), dash = '<span class="muted">—</span>';
     return '<tr class="row" data-id="' + esc(m._id) + '" tabindex="0">' +
-      '<td class="c-kind">' + (m.type ? '<span class="kind">' + esc(m.type) + '</span>' : dash) + (function (t) { return t ? '<a class="tsk-link" href="../tasks/?task=' + encodeURIComponent(t.id) + '" title="' + esc(t.title) + '">' + esc(taskCode(t)) + '</a>' : ''; })(m.taskId && taskById(m.taskId)) + '</td>' +
-      '<td data-l="Date" class="nw">' + (m.kind === "week" ? '<span class="pill wk">Weekly</span><div class="sub">' + esc(weekText(m.date)) + '</div>' : esc(fmtShort(m.date))) + '</td>' +
+      '<td class="c-kind"><div class="kinds">' + (m.type ? '<span class="kind">' + esc(m.type) + '</span>' : dash) + (function (t) { return t ? '<a class="tsk-link" href="../tasks/?task=' + encodeURIComponent(t.id) + '" title="' + esc(t.title) + '">' + esc(taskCode(t)) + '</a>' : ''; })(m.taskId && taskById(m.taskId)) + '</div></td>' +
+      '<td data-l="Date" class="nw m-only">' + (m.kind === "week" ? '<span class="pill wk">Weekly</span><div class="sub">' + esc(weekText(m.date)) + '</div>' : esc(fmtShort(m.date))) + '</td>' +
       '<td data-l="Engineer" class="nw">' + esc(who(m.by)) + '</td>' +
-      '<td data-l="Time" class="nw mono">' + esc(time) + (h ? '<div class="sub">' + h + '</div>' : '') + '</td>' +
-      '<td data-l="Customer">' + (m.customer ? '<div class="cust">' + esc(m.customer) + '</div>' : dash) + (m.location ? '<div class="sub">' + esc(m.location) + '</div>' : '') + '</td>' +
-      '<td data-l="Machine">' + esc(m.machine) + '</td>' +
+      '<td data-l="Time" class="nw c-when"><div class="d-only when-date">' + esc(fmtShort(m.date)) + '</div><span class="mono">' + esc(time) + '</span>' + (h ? '<div class="sub">' + h + '</div>' : '') + '</td>' +
+      '<td data-l="Customer">' + (m.customer ? '<div class="cust">' + esc(m.customer) + '</div>' : dash) + (m.location ? '<div class="sub">' + esc(m.location) + '</div>' : '') + (m.machine ? '<div class="d-only mach">' + esc(m.machine) + '</div>' : '') + '</td>' +
+      '<td data-l="Machine" class="m-only">' + esc(m.machine) + '</td>' +
       '<td data-l="Problem" class="c-problem">' + (m.problem ? '<div class="desc">' + esc(m.problem) + '</div>' : '') + '</td>' +
-      '<td data-l="What was done" class="c-action"><div class="desc">' + esc(m.description) + '</div>' + (m.photos.length ? '<div class="sub pcount">📷 ' + m.photos.length + (m.photos.length === 1 ? ' photo' : ' photos') + (function (t) { return t ? ' · ' + fmtSize(t) : ''; })(m.photos.reduce(function (t, p) { return t + photoBytes(p); }, 0)) + '</div>' : '') + '</td>' +
-      '<td data-l="Status"><span class="pill ' + ST_PILL[m.status] + '">' + ST_LABEL[m.status] + '</span></td>' +
-      '<td data-l="Next action" class="c-pc">' + (m.next ? '<span class="note">' + esc(m.next) + '</span>' : '') + '</td></tr>';
+      '<td data-l="What was done" class="c-action"><div class="desc">' + esc(m.description) + '</div>' + (m.photos.length ? '<div class="sub pcount">📷 ' + m.photos.length + (m.photos.length === 1 ? ' photo' : ' photos') + (function (t) { return t ? ' · ' + fmtSize(t) : ''; })(m.photos.reduce(function (t, p) { return t + photoBytes(p); }, 0)) + '</div>' : '') + (m.next ? '<div class="d-only nextline"><b>Next:</b> ' + esc(m.next) + '</div>' : '') + '</td>' +
+      '<td data-l="Status" class="nw"><span class="pill ' + ST_PILL[m.status] + '">' + ST_LABEL[m.status] + '</span></td>' +
+      '<td data-l="Next action" class="c-pc m-only">' + (m.next ? '<span class="note">' + esc(m.next) + '</span>' : '') + '</td></tr>';
   }
   function render() {
     var list = all(), b = bounds();

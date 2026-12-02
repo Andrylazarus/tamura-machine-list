@@ -445,6 +445,24 @@ table.daily .c-problem .desc{margin-top:0;color:var(--bad)}
 .tlink-post{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;font-size:13px;color:var(--ink-2,var(--muted));font-weight:400}
 .tlink-post[hidden]{display:none!important}
 .tlink-post input{width:18px;height:18px;min-height:0;margin:0;padding:0;border:0;box-shadow:none;flex:none;accent-color:var(--accent)}
-.tsk-link{display:inline-block;margin:4px 0 0 6px;font:600 11px/1.6 "IBM Plex Mono",monospace;color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 6px;text-decoration:none}
+.tsk-link{white-space:nowrap;display:inline-block;margin:4px 0 0 6px;font:600 11px/1.6 "IBM Plex Mono",monospace;color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 6px;text-decoration:none}
 .tsk-link:hover{text-decoration:underline}
 .xact .tlink{margin-bottom:4px}
+/* Daily report, desktop: 7 compact columns (date in When, machine under customer, next action under what was done) */
+table.daily .kinds{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+table.daily .kinds .tsk-link{margin:0}
+table.daily .when-date{font-weight:600;white-space:nowrap}
+table.daily .mach{margin-top:6px;font-size:12.5px;color:var(--muted);padding-left:10px;border-left:2px solid var(--line)}
+table.daily .nextline{margin-top:8px;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+table.daily .nextline b{color:var(--fg);font-weight:600}
+@media (min-width:721px){
+  table.daily .m-only{display:none}
+  table.stock.daily{min-width:0;width:100%}
+  table.daily .c-kind{min-width:120px;max-width:170px;width:130px}
+  table.daily .kinds{flex-direction:column;align-items:flex-start;gap:5px}
+  table.daily td.c-when{width:100px}
+  table.daily .c-problem{min-width:150px;max-width:280px}
+  table.daily .c-action{min-width:210px;max-width:none}
+  table.daily td[data-l="Customer"]{min-width:140px;max-width:240px}
+}
+@media (max-width:720px){table.daily .d-only{display:none}}
