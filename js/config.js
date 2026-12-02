@@ -10,7 +10,7 @@ window.APP_CONFIG = {
   APP_NAME: "Tamura Machine List",
   // Log out automatically after this many minutes without any click, tap, scroll or typing.
   // Set to 0 to switch automatic log out off.
-  AUTO_LOGOUT_MINUTES: 60
+  AUTO_LOGOUT_MINUTES: 0   // 0 = off (stay logged in). Set e.g. 60 to log out after 60 minutes without activity
 };
 
 // The calibration report, transport claim and schedule pages open for admins and for the owner account.
