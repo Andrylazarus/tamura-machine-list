@@ -316,8 +316,18 @@
   }
   // Tasks and activities live on separate pages, so each page only creates its own kind.
   document.querySelector(".kind-seg").hidden = true;
-  function openDrawer(t, kind) {
+  function openDrawer(t, kind, fromHistory) {
     state.editing = t ? t.id : null;
+    // An existing task opens as its own full page (desktop and phone); new tasks keep the side panel
+    const full = !!(t && VIEW_FIRST);
+    $("drawer").classList.toggle("full", full);
+    document.body.classList.toggle("page-open", full);
+    $("dClose").textContent = full ? (mobile.matches ? "← Back" : "← Back to tasks") : "Close";
+    if (full && !fromHistory && !(history.state && history.state.ttbTask === t.id)) {
+      const url = location.pathname + "?task=" + encodeURIComponent(codeOf(t));
+      if (history.state && history.state.ttbTask) history.replaceState({ ttbTask: t.id }, "", url);
+      else history.pushState({ ttbTask: t.id }, "", url);
+    }
     $("dTitle").textContent = t ? "Task details" : "New task";
     $("dCode").textContent = t ? codeOf(t) : "";
     $("fTitle").value = t ? t.title : "";
@@ -375,7 +385,18 @@
       t.details ? h("p", { class: "v-details", text: t.details }) : null,
     ].filter(Boolean));
   }
-  function closeDrawer() { state.editing = null; $("drawer").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true"); $("scrim").classList.remove("open"); }
+  function closeDrawer(fromHistory) {
+    // A task page has its own browser history entry: closing it goes back, so the phone/browser Back button works too
+    if (fromHistory !== true && history.state && history.state.ttbTask) { history.back(); return; }
+    state.editing = null; $("drawer").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true"); $("scrim").classList.remove("open");
+    document.body.classList.remove("page-open");
+  }
+  window.addEventListener("popstate", () => {
+    const id = history.state && history.state.ttbTask;
+    const t = id && state.tasks.find(x => x.id === id);
+    if (t) openDrawer(t, null, true);
+    else if ($("drawer").classList.contains("open")) closeDrawer(true);
+  });
   // Discussion on one task: oldest message first, like a forum thread, with the reply box underneath
   function renderThread() {
     const notes = (state.notes[state.editing] || []).slice().sort((a, b) => a.created_at < b.created_at ? -1 : 1);
@@ -581,13 +602,13 @@
   const newKind = () => (PAGE === "schedule" ? "activity" : "task");
   $("newBtn").addEventListener("click", () => openDrawer(null, newKind()));
   $("fab").addEventListener("click", () => openDrawer(null, newKind()));
-  $("dClose").addEventListener("click", closeDrawer);
+  $("dClose").addEventListener("click", () => closeDrawer());
   $("cancelBtn").addEventListener("click", () => {
     const t = state.editing && state.tasks.find(x => x.id === state.editing);
     if (t && VIEW_FIRST && !$("drawer").classList.contains("viewing")) { openDrawer(t); return; }   // back to the discussion, dropping unsaved edits
     closeDrawer();
   });
-  $("scrim").addEventListener("click", closeDrawer);
+  $("scrim").addEventListener("click", () => closeDrawer());
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("drawer").classList.contains("open")) closeDrawer(); });
   $("q").addEventListener("input", (e) => { state.q = e.target.value; render(); });
   $("fWho").addEventListener("change", (e) => { state.who = e.target.value; render(); });
@@ -657,7 +678,7 @@
     if ($("notePhotoBtn")) $("notePhotoBtn").hidden = !state.photosReady;
     await reload();
     const want = new URLSearchParams(location.search).get("task");
-    if (want) { const t = state.tasks.find(x => x.id === want || codeOf(x) === want.toUpperCase()); if (t) openDrawer(t); history.replaceState(null, "", location.pathname); }
+    if (want) { const t = state.tasks.find(x => x.id === want || codeOf(x) === want.toUpperCase()); history.replaceState(null, "", location.pathname); if (t) openDrawer(t); }
     if (m.error) notice("The task tables are not set up yet. Run supabase/tasks.sql once in the Supabase SQL Editor.");
     if (!channel) {
       channel = sb.channel("tasks-board")

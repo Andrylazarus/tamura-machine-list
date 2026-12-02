@@ -372,3 +372,36 @@ table.list th .sort:hover, table.list th .sort.on { color: var(--accent); }
 table.list th .sort .arr { font-size: 10px; opacity: .45; }
 table.list th .sort.on .arr { opacity: 1; }
 table.list th .sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+/* ---------- Task opens as a full page (desktop and phone) ---------- */
+body.page-open { overflow: hidden; }
+.drawer.full { width: 100%; border-left: 0; background: var(--bg); }
+.drawer.full .d-head, .drawer.full .d-body, .drawer.full .d-foot { padding-left: max(16px, calc((100% - 1160px) / 2)); padding-right: max(16px, calc((100% - 1160px) / 2)); }
+.drawer.full .d-head { background: var(--surface); justify-content: flex-start; }
+.drawer.full #dClose { order: -1; }
+.drawer.full .d-foot { background: var(--surface); }
+.drawer.full .d-body { padding-top: 20px; padding-bottom: 28px; }
+.drawer.full.viewing .view-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; box-shadow: var(--shadow); }
+.drawer.full .follow { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; box-shadow: var(--shadow); display: grid; gap: 12px; }
+.drawer.full .follow h3 { margin: 0; font-size: 15px; }
+.drawer.full .v-title { font-size: 22px; }
+.drawer.full .v-details { font-size: 14.5px; line-height: 1.6; }
+.drawer.full .note p { font-size: 14.5px; line-height: 1.55; }
+.drawer.full .meta-line { padding: 0 4px; }
+/* Edit form on the task page: one readable centred column */
+.drawer.full.editing .d-body { padding-left: max(16px, calc((100% - 760px) / 2)); padding-right: max(16px, calc((100% - 760px) / 2)); }
+.drawer.full.editing .d-foot { padding-left: max(16px, calc((100% - 760px) / 2)); padding-right: max(16px, calc((100% - 760px) / 2)); }
+@media (min-width: 1000px) {
+  /* Desktop: task details on the left (stays in view), discussion on the right */
+  .drawer.full.viewing .d-body { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 24px; align-items: start; }
+  .drawer.full.viewing .view-card { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 0; align-self: start; }
+  .drawer.full.viewing #followSec { grid-column: 2; grid-row: 1; }
+  .drawer.full.viewing .meta-line { grid-column: 2; grid-row: 2; }
+  .drawer.full .add-note .field { min-height: 90px; }
+}
+@media (max-width: 700px) {
+  .drawer.full .d-body { padding-top: 14px; }
+  .drawer.full.viewing .view-card { padding: 14px; }
+  .drawer.full .follow { padding: 12px 14px 0; border-radius: 12px 12px 0 0; }
+  .drawer.full.viewing .add-note { margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
+  .drawer.full .v-title { font-size: 19px; }
+}
