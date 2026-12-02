@@ -423,14 +423,13 @@
           h("div", { class: "note-act" },
             h("button", { class: "del", type: "button", text: "Reply", onclick: () => replyTo(name) }),
             (state.role === "admin" || mine) ? h("button", { class: "del", type: "button", text: "Delete", onclick: () => deleteNote(n) }) : null)));
-    }) : [h("div", { class: "hint", text: "No discussion yet. Write the first message so the team knows where this stands." })]));
+    }) : []));
   }
   function replyTo(name) {
     const box = $("noteText"), tag = "@" + name + " ";
     if (!box.value.includes(tag)) box.value = (box.value && !/\s$/.test(box.value) ? box.value + " " : box.value) + tag;
     box.focus(); box.setSelectionRange(box.value.length, box.value.length);
   }
-  if (window.matchMedia("(max-width: 700px)").matches) $("noteText").placeholder = "Update a ticket…";
   $("noteText").addEventListener("input", (e) => e.target.classList.toggle("has-text", !!e.target.value));
   $("noteText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $("noteBtn").click(); } });
   $("fAssignee").addEventListener("change", () => { $("otherWrap").hidden = $("fAssignee").value !== OTHER; if (!$("otherWrap").hidden) $("fAssigneeLabel").focus(); });

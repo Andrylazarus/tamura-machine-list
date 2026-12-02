@@ -446,3 +446,4 @@ body.page-open { overflow: hidden; }
 }
 .home-link { display: none !important; }
 .drawer.full .home-link { display: inline-flex !important; margin-left: auto; }
+.thread:empty { display: none; }
