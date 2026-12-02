@@ -137,6 +137,14 @@ Supabase's free tier keeps the data but does not give you point-in-time restore.
 - A task with a due date has an **Add to Google Calendar** link, so each person can put their own reminder in their calendar.
 - The tables are created by `supabase/tasks.sql`. Run it once in the SQL Editor.
 
+### Phone app (PWA)
+
+The site installs as an app on iPhone and Android, with its own icon ("Tamura"), full screen, opening on Home.
+- **Android (Chrome):** a bar "Install the Tamura app" appears; tap **Install**. Or Chrome menu ⋮ → **Install app**.
+- **iPhone/iPad (Safari):** tap **Share ↑** → **Add to Home Screen** → **Add**. (Must be Safari.)
+- Updates pushed to GitHub reach the installed app automatically (pages are loaded from the network first; the last copy is only used offline).
+- Files: `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `icons/`.
+
 ### Ticket emails, CC and photos (Team Task)
 
 Every task works like a ticket: when a task is **created**, its **status, priority, due date, title or assignee** changes, or someone **writes in the discussion**, an email goes out within about a minute. Recipients: the assignee, the creator, everyone who wrote in the discussion, the person who made the change, and the task's **CC email** list (picked from registered accounts plus suwito@tamuratrade.com, up to 10). The person who made the change also gets a copy. All emails of one task stay in one mailbox thread (`[TSK-012] Task title`). Photos from discussion messages (up to 3 per message, compressed to about 100 KB) are shown in the email. Replying to the email does not post on the board; the email has an **Open task & reply** button.
