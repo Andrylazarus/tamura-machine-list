@@ -91,6 +91,18 @@ window.APP_IS_OWNER = async function (email) {
       ".pagenav .pn-b svg{width:15px;height:15px;flex:none}" +
       ".pagenav .pn-c{opacity:.65;white-space:nowrap}.pagenav .pn-c b{opacity:1;font-weight:600}" +
       ".bar > .pagenav{margin-right:6px}" +
+      ".pageband{background:var(--surface);border-bottom:1px solid var(--line);box-shadow:var(--shadow-1)}" +
+      ".pageband-in{max-width:1560px;margin:0 auto;padding:14px max(20px,env(safe-area-inset-right,0px)) 20px max(20px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px}" +
+      ".pageband .pagenav{padding-bottom:12px;border-bottom:1px solid var(--line-2)}" +
+      ".pageband .pn-b{background:var(--surface-2);border-color:var(--line);color:var(--fg);padding:5px 11px;font-size:12.5px}" +
+      ".pageband .pn-b:hover{border-color:var(--accent);color:var(--accent)}" +
+      ".pageband .pn-c{color:var(--muted);opacity:1;margin-left:4px}.pageband .pn-c b{color:var(--fg)}" +
+      ".pageband .pagehead{align-items:center;gap:16px}" +
+      ".pageband .brand{gap:4px}" +
+      ".pageband .eyebrow{color:var(--accent);font-weight:500}" +
+      ".pageband h1{font-size:clamp(22px,2.4vw,28px)}" +
+      ".pageband .lede{margin-top:0}" +
+      "@media (max-width:720px){.pageband-in{padding:10px max(12px,env(safe-area-inset-right,0px)) 14px max(12px,env(safe-area-inset-left,0px));gap:10px}.pageband .pagenav{padding-bottom:10px}.pageband .pagehead{align-items:stretch}}" +
       "@media (max-width:720px){.pagenav .pn-b{padding:8px 12px;min-height:38px}.pagenav .pn-c{display:none}}" +
       "@media print{.pagenav{display:none!important}}";
     document.head.appendChild(css);
@@ -102,6 +114,19 @@ window.APP_IS_OWNER = async function (email) {
       '<span class="pn-c">Home &nbsp;›&nbsp; <b>' + NAMES[section] + '</b></span>';
     nav.querySelector('[data-pn="back"]').addEventListener("click", goBack);
     // Put it at the top of the page content: the calibration builder's toolbar, otherwise the main .wrap
+    // Pages with the dark app bar (Machines, Stock, Daily report, Attendance): one clean header band
+    // under the app bar holding Back / Home, the page title and the page actions
+    var head = document.querySelector("#viewApp .pagehead"), appbar = document.querySelector("#viewApp .appbar");
+    if (head && appbar) {
+      var band = document.createElement("section");
+      band.className = "pageband";
+      var inner = document.createElement("div");
+      inner.className = "pageband-in";
+      inner.appendChild(nav); inner.appendChild(head);
+      band.appendChild(inner);
+      appbar.parentNode.insertBefore(band, appbar.nextSibling);
+      return;
+    }
     var spot = section === "calibration" ? document.querySelector(".bar") : (document.querySelector("#viewApp .wrap") || document.querySelector(".wrap"));
     if (spot) spot.insertBefore(nav, spot.firstChild);
   });
