@@ -368,7 +368,7 @@
     if ($("ccPick")) { $("ccWrap").hidden = !state.ccReady || (t ? isAct(t) : PAGE === "schedule"); drawCcPick(t && Array.isArray(t.cc_emails) ? t.cc_emails : []); }
     resetNotePhotos();
     formFiles = t ? fileList(t.files).slice() : []; formNew = []; formRemoved = [];
-    if ($("filesWrap")) { $("filesWrap").hidden = !state.filesReady || (t ? isAct(t) : PAGE === "schedule"); drawFormFiles(); }
+    if ($("filesWrap")) { $("filesWrap").hidden = true; drawFormFiles(); }   // service report is uploaded from the task view, not the edit form
     resetNoteFiles();
     $("otherWrap").hidden = $("fAssignee").value !== OTHER;
     $("followSec").hidden = !t;
@@ -417,7 +417,7 @@
           h("span", { class: "dot" }), s.short || s.label))),
       h("div", { class: "v-sec" }, h("div", { class: "v-label", text: "Details" }),
         t.details ? h("p", { class: "v-details", text: t.details }) : h("p", { class: "v-details muted", text: "No details written." })),
-      fileList(t.files).length ? h("div", { class: "v-sec" }, h("div", { class: "v-label", text: "Service report" }), attList(fileList(t.files))) : null,
+      state.filesReady && !isAct(t) && PAGE !== "schedule" ? srSection(t) : null,
     ].filter(Boolean));
   }
   function closeDrawer(fromHistory) {
@@ -483,7 +483,7 @@
     }
     $("saveBtn").disabled = true;
     let uploaded = [];
-    if (state.filesReady && $("filesWrap") && !act) {
+    if (state.filesReady && $("filesWrap") && !$("filesWrap").hidden && !act) {
       if (formNew.length) {
         $("saveBtn").textContent = "Uploading…";
         try { uploaded = await TFiles.uploadAll(sb, state.me, formNew, "task"); }
@@ -546,6 +546,45 @@
     const notes = (state.notes[t.id] || []).slice().sort((a, b) => a.created_at < b.created_at ? 1 : -1);
     return fileList(t.files).concat(...notes.map(n => fileList(n.files)));
   }
+  // Service report section in the task view: list, upload button, remove
+  function srSection(t) {
+    const files = fileList(t.files);
+    const input = h("input", { type: "file", multiple: true, hidden: true, accept: ".pdf,.doc,.docx,.xls,.xlsx,.xlsm,.ppt,.pptx,.jpg,.jpeg,.png,.zip" });
+    const btn = h("button", { type: "button", class: "btn sr-up", onclick: () => input.click() }, h("span", { "aria-hidden": "true", text: "\u2B06" }), " Upload service report");
+    input.addEventListener("change", async () => {
+      const picked = [...input.files].filter(f => { if (f.size > TFiles.MAX) { toast(f.name + " is larger than 20 MB."); return false; } return true; });
+      input.value = "";
+      if (!picked.length) return;
+      btn.disabled = true; btn.textContent = "Uploading\u2026";
+      let up = [];
+      try {
+        up = await TFiles.uploadAll(sb, state.me, picked, "task");
+        const now = current() || t;
+        const r = await sb.from("tasks").update({ files: fileList(now.files).concat(up) }).eq("id", t.id);
+        if (r.error) throw r.error;
+        toast(up.length > 1 ? up.length + " files added to the service report" : "Service report uploaded");
+        await reload(); const nt = current(); if (nt) renderView(nt);
+      } catch (err) {
+        if (up.length) TFiles.remove(sb, up.map(f => f.path));
+        btn.disabled = false; btn.replaceChildren(h("span", { "aria-hidden": "true", text: "\u2B06" }), " Upload service report");
+        fail("Couldn't upload the service report", err);
+      }
+    });
+    const remove = (f) => async () => {
+      if (!confirmDelete("Remove " + f.name + " from the service report?")) return;
+      const now = current() || t;
+      const r = await sb.from("tasks").update({ files: fileList(now.files).filter(x => x.path !== f.path) }).eq("id", t.id);
+      if (r.error) return fail("Couldn't remove the file", r.error);
+      TFiles.remove(sb, [f.path]);
+      toast("File removed");
+      await reload(); const nt = current(); if (nt) renderView(nt);
+    };
+    return h("div", { class: "v-sec sr" },
+      h("div", { class: "v-label", text: "Service report" }),
+      files.length ? h("div", { class: "att-list" }, files.map(f => attItem(f.name, f.size, openFile(f), remove(f)))) : h("p", { class: "sr-empty", text: "No service report uploaded yet." }),
+      btn, input);
+  }
+  function confirmDelete(msg) { try { return window.confirm(msg); } catch (_) { return true; } }
   // Download button for the service report (cards and the list). One file: download it; several: pick from a menu.
   function dlButton(t, compact) {
     if (!window.TFiles || !state.filesReady) return null;

@@ -493,3 +493,6 @@ button.att-name:hover { text-decoration: underline; }
   .sec-tabs button { flex: 1; justify-content: center; padding: 10px 6px; font-size: 14px; }
 }
 @media (max-width: 700px) { .card-list { padding-bottom: 84px; } }
+.v-sec.sr { display: grid; gap: 8px; }
+.sr-empty { margin: 0; font-size: 13px; color: var(--muted); }
+.sr-up { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
