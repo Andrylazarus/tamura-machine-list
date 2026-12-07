@@ -184,19 +184,141 @@ table.x td{padding:3px 4px;vertical-align:middle}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<style>
+/* ===== Redesign (Dec 2026): phone first. Day list you tap open, big touch targets ===== */
+body{font-size:16px;-webkit-text-size-adjust:100%}
+.wrap{max-width:720px;padding-block:10px 0}
+input,select{font-size:16px;border-radius:10px;padding:11px 12px;min-height:46px}
+button{border-radius:10px;min-height:44px;padding:9px 14px}
+button.x{min-height:44px;min-width:40px}
+button.ghost{min-height:40px}
+.lbl{font-size:11.5px;margin-bottom:5px}
+/* header */
+header.top{display:grid;gap:10px;margin-bottom:12px}
+.tbar{display:flex;align-items:center;gap:10px}
+.ttl{flex:1;min-width:0}
+.ttl h1{font-size:27px;line-height:1.05;color:var(--fg)}
+.ttl .wk{font-family:var(--body);font-size:13.5px;color:var(--muted);margin-top:2px}
+.status{font-size:12px;color:var(--muted);min-width:0;white-space:nowrap}
+details.more{position:relative}
+details.more>summary{list-style:none;display:grid;place-items:center;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:24px;line-height:1;cursor:pointer;color:var(--fg)}
+details.more>summary::-webkit-details-marker{display:none}
+details.more[open]>summary{border-color:var(--accent);color:var(--accent)}
+details.more .menu{position:absolute;right:0;top:54px;z-index:40;width:min(300px,calc(100vw - 32px));background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.18);padding:8px;display:grid!important;grid-template-columns:1fr!important;gap:4px}
+details.more .menu button{border:0;background:transparent;text-align:left;justify-content:flex-start;padding:12px 12px;font-size:15px;width:100%}
+details.more .menu button:hover{background:var(--soft)}
+details.more #copyBtn{display:block}
+details.more .menu .who{border-top:1px solid var(--line);margin-top:4px;padding:10px 12px 4px;display:flex;flex-wrap:wrap;gap:8px 12px;font-size:13px}
+details.more .menu .who button{width:auto;padding:6px 12px;min-height:36px;border:1px solid var(--line)}
+.period{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.psel{position:relative;display:block}
+.psel span{position:absolute;left:13px;top:6px;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);pointer-events:none}
+.psel select{padding-top:20px;padding-bottom:6px;font-weight:600;width:100%;min-width:0}
+select.newsel{width:auto;min-width:0;max-width:150px;color:var(--accent);font-weight:600;border-color:var(--accent-soft);background:var(--accent-soft)}
+/* day list */
+.days{gap:10px}
+.day{border-radius:14px;border:1px solid var(--line);background:var(--card);overflow:visible}
+.day.open{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 8px 24px rgba(0,0,0,.06)}
+.dsum{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:52px minmax(0,1fr) auto 10px;gap:12px;align-items:center;padding:12px 14px;min-height:64px;-webkit-tap-highlight-color:transparent}
+.dsum:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:14px}
+.dd{display:grid;justify-items:center;line-height:1.05;border-radius:10px;background:var(--soft);padding:6px 0}
+.dd small{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.dd b{font-family:var(--display);font-size:24px;font-weight:700}
+.day.open .dd{background:var(--accent);color:var(--accent-fg)}
+.day.open .dd small{color:var(--accent-fg);opacity:.85}
+.dmain{min-width:0;display:grid;gap:2px}
+.dmain b{font-size:15.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dmain b.blank{color:var(--muted);font-weight:500}
+.dmain small{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dnum{display:grid;justify-items:end;gap:1px;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.dnum b{font-size:14px;font-weight:500}
+.dnum small{font-size:11.5px;color:var(--muted)}
+.dmark{width:10px;height:10px;border-radius:50%;border:2px solid var(--line)}
+.dmark.done{background:var(--accent);border-color:var(--accent)}
+.dmark.linked{box-shadow:0 0 0 3px var(--accent-soft)}
+.daybody{padding:4px 14px 16px;gap:16px;border-top:1px solid var(--line)}
+.daybody .dr{margin-top:12px;border-radius:10px}
+.fld{display:grid}
+.jobs{gap:8px}
+.jobrow{gap:6px}
+/* trip: start → tolls → end */
+.trip{border:0;padding:0;gap:12px}
+.pt{display:grid;gap:6px;background:var(--soft);border-radius:12px;padding:10px 12px}
+.pt .tag{font-family:var(--display);font-weight:700;font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px}
+.pair label{display:grid;gap:3px}
+.pair small{font-size:11px;color:var(--muted)}
+.pair input{background:var(--card)}
+.tolls{display:grid;gap:10px;border:1px dashed var(--line);border-radius:12px;padding:12px}
+.tollhead{display:flex;justify-content:space-between;align-items:baseline}
+.tollhead .lbl{margin:0}
+.tollhead b{font-size:15px;font-weight:600}
+.routes{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.rbtn{border-radius:10px;padding:10px 12px;min-height:56px}
+.rbtn b{font-size:17px;overflow-wrap:anywhere}
+.leg{display:grid;grid-template-columns:minmax(0,1fr) 130px 40px;grid-template-rows:auto auto;gap:6px 8px;padding:0 0 10px;border-bottom:1px solid var(--soft)}
+.leg .rem{grid-column:1 / -1;grid-row:2;min-height:38px;padding:7px 11px;font-size:14.5px;background:transparent}
+.leg .x{grid-column:3;grid-row:1}
+.amt span{left:12px}
+.amt input{padding-left:36px}
+.tools{gap:8px}
+button.add{border-style:dashed;color:var(--accent);font-weight:600;background:transparent}
+details.dmore{border-top:1px solid var(--line);padding-top:10px}
+details.dmore>summary{cursor:pointer;color:var(--muted);font-size:13.5px;padding:6px 0;list-style:none}
+details.dmore>summary::before{content:"\25B8  "}
+details.dmore[open]>summary::before{content:"\25BE  "}
+details.dmore>summary::-webkit-details-marker{display:none}
+.dmore-b{display:grid;gap:12px;padding-top:8px}
+.dmore-b .danger{justify-self:start}
+.fill{max-width:none;font-size:15px;padding:10px 12px}
+button.next{justify-self:stretch;background:var(--accent-soft);border-color:transparent;color:var(--accent);font-weight:600;font-size:15.5px;min-height:48px}
+.addrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}
+.addday{border-style:dashed;color:var(--accent);font-weight:600;background:transparent;min-height:50px}
+/* bottom bar */
+.bar{border-radius:16px 16px 0 0;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar .in{max-width:720px;flex-wrap:nowrap}
+.tot{gap:16px;flex-wrap:nowrap}
+.tot .big{font-size:21px;font-weight:600}
+.bar .controls button{min-height:48px;padding:10px 18px;font-size:15.5px}
+.empty h2{font-size:26px;margin-bottom:6px}
+button.primary.big{min-height:52px;padding:12px 22px;font-size:16px}
+@media (max-width:620px){
+  header.top .controls{display:grid}
+  .tot>div:nth-child(3){display:none}
+  .dsum{grid-template-columns:48px minmax(0,1fr) auto 10px;gap:10px;padding:11px 12px}
+  .daybody{padding:2px 12px 14px}
+  .leg{grid-template-columns:minmax(0,1fr) 118px 40px}
+  .routes{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .addrow{grid-template-columns:1fr 1fr}
+  .tot .big{font-size:19px}
+}
+@media (min-width:760px){
+  .pair{grid-template-columns:160px 220px}
+  .trip{grid-template-columns:1fr}
+}
+</style>
+
 
 <div class="wrap">
   <header class="top">
-    <div class="sign"><h1>Transport Claim</h1><div class="wk" id="wkLabel">Loading…</div></div>
-    <div class="controls">
-      <select id="weekSel" class="weeksel" aria-label="Choose week"></select>
-      <select id="newWeek" class="weeksel" aria-label="Add a week"></select>
-      <button id="syncDaily" title="Fill customer and job from your Daily Report activities">↻ Daily Report</button>
-      <button id="delWeek" class="danger">Delete week</button>
-      <button id="backupBtn" title="Save all your data to a file">Backup</button>
-      <button id="restoreBtn" title="Load data from a backup file">Restore</button>
-      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    <div class="tbar">
+      <div class="ttl"><h1>Transport Claim</h1><div class="wk" id="wkLabel">Loading…</div></div>
       <span class="status" id="status"></span>
+      <details class="more" id="moreMenu">
+        <summary aria-label="More options"><span aria-hidden="true">&#8943;</span></summary>
+        <div class="menu controls">
+          <button id="syncDaily" title="Fill customer and job from your Daily Report activities">&#8635; Refresh from Daily Report</button>
+          <button id="copyBtn">Copy table</button>
+          <button id="backupBtn" title="Save all your data to a file">Backup to a file</button>
+          <button id="restoreBtn" title="Load data from a backup file">Restore from a file</button>
+          <button id="delWeek" class="danger">Delete this claim</button>
+          <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+        </div>
+      </details>
+    </div>
+    <div class="period">
+      <label class="psel"><span>Claim</span><select id="weekSel" class="weeksel" aria-label="Choose claim"></select></label>
+      <select id="newWeek" class="weeksel newsel" aria-label="Start a new claim"></select>
     </div>
   </header>
   <div id="banner"></div>
@@ -228,13 +350,12 @@ table.x td{padding:3px 4px;vertical-align:middle}
 </div>
 <div class="bar"><div class="in">
   <div class="tot">
-    <div><small>Week total</small><span class="big" id="weekTotal">Rp 0</span></div>
+    <div><small>Total</small><span class="big" id="weekTotal">Rp 0</span></div>
     <div><small>Distance</small><span class="num" id="weekKm">0 km</span></div>
     <div><small>Days</small><span class="num" id="weekDays">0</span></div>
   </div>
   <div class="controls">
-    <button id="copyBtn">Copy table</button>
-    <button id="exportBtn" class="primary">Download .xlsx</button>
+    <button id="exportBtn" class="primary">&#8595; Excel</button>
   </div>
   <div class="msg" id="msg" hidden></div>
 </div></div>
@@ -641,41 +762,66 @@ function renderWeekSel(){
   $('#weekSel').hidden=!keys.length;$('#delWeek').hidden=!keys.length;
   $('#wkLabel').textContent=S.cur?weekLabel(week())+' '+S.cur.slice(0,4):'No week yet';
 }
+let openDay=null;   // id of the day that is open for editing (one at a time)
+function pickOpen(w){
+  if(openDay==='_none')return null;   // everything folded by the user
+  if(openDay&&w.days.some(d=>d.id===openDay))return openDay;
+  const n=new Date(),today=iso(new Date(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())));
+  const ds=sortedDays(w);
+  const d=ds.find(x=>x.date===today)||ds.find(x=>!hasContent(x))||ds[ds.length-1];
+  return openDay=d?d.id:null;
+}
+function jobText(d){return (d.jobs||[]).map(j=>(j||'').trim()).filter(Boolean).join(' + ')}
 function renderWeek(){
   const w=week();
-  if(!w){$('#main').innerHTML='<div class="empty"><h2 style="font-size:24px">No weekly report yet</h2><p>Start a week and you get Monday to Friday ready to fill in.</p><button class="primary" data-act="new-week">Start this week</button></div>';return}
+  if(!w){$('#main').innerHTML='<div class="empty"><h2>No claim yet</h2><p>Start one and you get Monday to Friday ready to fill in.</p><button class="primary big" data-act="new-week">Start this week</button></div>';return}
+  const open=pickOpen(w);
   const tpl=templates();
-  const tplOpts='<option value="">Repeat a past day…</option>'+tpl.map((d,i)=>'<option value="'+i+'">'+esc((d.customer||'—')+' · '+((d.jobs||[]).filter(Boolean).join(' + ')||'no job')+' · '+((d.legs||[]).map(l=>l.dir).filter(Boolean).join(' → ')||'no tolls'))+'</option>').join('');
   const routes=S.settings.routes||[];
   $('#main').innerHTML='<div class="days">'+w.days.map((d,i)=>{
-    const dt=parseD(d.date);const k=km(d);
-    return '<section class="day" data-d="'+i+'">'+
-    '<div class="dayhead"><h3>'+DAYN[dt.getUTCDay()]+' '+dLabel(d.date)+'</h3>'+
-      '<div class="meta"><span>Total <b data-o="dtot">'+rp(legTotal(d))+'</b></span><span>Distance <b data-o="dkm">'+(k==null?'–':k+' km')+'</b></span>'+
-      '<button class="x" data-act="del-day" title="Remove this day" aria-label="Remove this day">'+(delArm==='d'+d.id?'<span style="font-size:13px;color:var(--warn)">Tap again to remove</span>':'×')+'</button></div></div>'+
+    const dt=parseD(d.date),k=km(d),isOpen=d.id===open,full=hasContent(d),job=jobText(d);
+    const head='<button class="dsum" type="button" data-act="toggle-day" aria-expanded="'+isOpen+'">'+
+      '<span class="dd"><small>'+DAYN[dt.getUTCDay()]+'</small><b>'+dt.getUTCDate()+'</b><small>'+dLabel(d.date).replace(/^\d+\s*/,'')+'</small></span>'+
+      '<span class="dmain"><b data-o="dcust" class="'+(d.customer?'':'blank')+'">'+esc(d.customer||'Not filled in')+'</b>'+
+        '<small data-o="djob">'+esc(job||(d.auto?'':'Tap to fill in'))+'</small></span>'+
+      '<span class="dnum"><b data-o="dtot">'+rp(legTotal(d))+'</b><small data-o="dkm">'+(k==null?'– km':k+' km')+'</small></span>'+
+      '<span class="dmark'+(full?' done':'')+(d.auto&&followsDaily(d)?' linked':'')+'" aria-hidden="true"></span>'+
+    '</button>';
+    if(!isOpen)return '<section class="day" data-d="'+i+'">'+head+'</section>';
+    return '<section class="day open" data-d="'+i+'">'+head+
     '<div class="daybody">'+
       dailyBox(d)+
-      '<div class="tools"><select class="fill" data-act="fill" aria-label="Repeat a past day">'+tplOpts+'</select></div>'+
-      '<div class="grid2"><div><label class="lbl">Date</label><input type="date" data-f="date" value="'+d.date+'"></div>'+
-      '<div><label class="lbl">Customer</label><input list="dlCustomers" data-f="customer" value="'+esc(d.customer)+'" placeholder="e.g. SMT"></div></div>'+
-      '<div><span class="lbl">Job</span><div class="jobs">'+(d.jobs.length?d.jobs:['']).map((j,ji)=>'<div class="jobrow"><input list="dlJobs" data-f="job" data-j="'+ji+'" value="'+esc(j)+'" placeholder="e.g. KOHYOUNG Support reduce false call">'+(ji>0?'<button class="x" data-act="del-job" data-j="'+ji+'" aria-label="Remove job">×</button>':'')+'</div>').join('')+
+      '<div class="fld"><label class="lbl">Customer</label><input list="dlCustomers" data-f="customer" value="'+esc(d.customer)+'" placeholder="e.g. SIIX" autocomplete="off"></div>'+
+      '<div class="fld"><span class="lbl">Job</span><div class="jobs">'+(d.jobs.length?d.jobs:['']).map((j,ji)=>'<div class="jobrow"><input list="dlJobs" data-f="job" data-j="'+ji+'" value="'+esc(j)+'" placeholder="e.g. KOHYOUNG support reduce false call" autocomplete="off">'+(ji>0?'<button class="x" data-act="del-job" data-j="'+ji+'" aria-label="Remove job">×</button>':'')+'</div>').join('')+
         '</div><button class="ghost" data-act="add-job">+ Another job</button></div>'+
       '<div class="trip">'+
-        '<div class="point"><span class="tag">Start</span><input type="time" data-f="startTime" value="'+esc(d.startTime)+'" aria-label="Start time"><input class="num" inputmode="numeric" data-f="startOdo" value="'+(d.startOdo??'')+'" placeholder="Odometer"></div>'+
-        (routes.length?'<div><span class="lbl">Toll route · click to add, click again to remove</span><div class="routes">'+routes.map((r,ri)=>{const on=d.legs.some(l=>l.src===r.name);return '<button class="rbtn'+(on?' on':'')+'" data-act="add-route" data-r="'+ri+'" aria-pressed="'+on+'" title="'+esc(r.legs.map(l=>l.dir+' '+thou(l.amount)).join(', '))+'"><b>'+(on?'✓ ':'')+esc(r.name).replace(/\//g,'/<wbr>')+'</b><small>'+rp(r.legs.reduce((a,l)=>a+(Number(l.amount)||0),0))+'</small></button>'}).join('')+'</div></div>':'')+
-        d.legs.map((l,li)=>'<div class="leg"><input list="dlPlaces" data-f="dir" data-l="'+li+'" value="'+esc(l.dir)+'" placeholder="Toll gate / Bensin"><div class="amt"><span>Rp</span><input class="num" inputmode="numeric" data-f="amount" data-l="'+li+'" value="'+thou(l.amount)+'"></div><input class="rem" data-f="remark" data-l="'+li+'" value="'+esc(l.remark)+'" placeholder="Remarks"><button class="x" data-act="del-leg" data-l="'+li+'" aria-label="Remove">×</button></div>').join('')+
-        '<div class="tools"><button class="ghost" data-act="add-leg">+ Toll / fuel</button>'+
-          (d.legs.length?(saveRoute===d.id?'<span class="saveroute"><input data-f="routeName" placeholder="Route name, e.g. Cikarang" aria-label="Route name"><button class="primary" data-act="save-route">Save</button><button data-act="cancel-route">Cancel</button></span>':'<button class="ghost" data-act="open-route">Save as route</button>'):'')+
-        '</div>'+
-        '<div class="point"><span class="tag">End</span><input type="time" data-f="endTime" value="'+esc(d.endTime)+'" aria-label="End time"><input class="num" inputmode="numeric" data-f="endOdo" value="'+(d.endOdo??'')+'" placeholder="Odometer"></div>'+
+        '<div class="pt"><span class="tag">Start</span><div class="pair"><label><small>Time</small><input type="time" data-f="startTime" value="'+esc(d.startTime)+'"></label>'+
+          '<label><small>Odometer</small><input class="num" inputmode="numeric" data-f="startOdo" value="'+(d.startOdo??'')+'" placeholder="km"></label></div></div>'+
+        '<div class="tolls"><div class="tollhead"><span class="lbl">Tolls &amp; fuel</span><b class="num" data-o="dtot2">'+rp(legTotal(d))+'</b></div>'+
+          (routes.length?'<div class="routes" aria-label="Saved routes: tap to add, tap again to remove">'+routes.map((r,ri)=>{const on=d.legs.some(l=>l.src===r.name);return '<button class="rbtn'+(on?' on':'')+'" data-act="add-route" data-r="'+ri+'" aria-pressed="'+on+'" title="'+esc(r.legs.map(l=>l.dir+' '+thou(l.amount)).join(', '))+'"><b>'+(on?'✓ ':'')+esc(r.name).replace(/\//g,'/<wbr>')+'</b><small>'+rp(r.legs.reduce((a,l)=>a+(Number(l.amount)||0),0))+'</small></button>'}).join('')+'</div>':'')+
+          d.legs.map((l,li)=>'<div class="leg"><input list="dlPlaces" data-f="dir" data-l="'+li+'" value="'+esc(l.dir)+'" placeholder="Toll gate / Bensin" autocomplete="off"><div class="amt"><span>Rp</span><input class="num" inputmode="numeric" data-f="amount" data-l="'+li+'" value="'+thou(l.amount)+'" placeholder="0"></div><button class="x" data-act="del-leg" data-l="'+li+'" aria-label="Remove">×</button><input class="rem" data-f="remark" data-l="'+li+'" value="'+esc(l.remark)+'" placeholder="Remark (optional)"></div>').join('')+
+          '<div class="tools"><button class="add" data-act="add-leg">+ Toll / fuel</button>'+
+            (d.legs.length?(saveRoute===d.id?'<span class="saveroute"><input data-f="routeName" placeholder="Route name, e.g. Cikarang" aria-label="Route name"><button class="primary" data-act="save-route">Save</button><button data-act="cancel-route">Cancel</button></span>':'<button class="ghost" data-act="open-route">Save as route</button>'):'')+
+          '</div></div>'+
+        '<div class="pt"><span class="tag">End</span><div class="pair"><label><small>Time</small><input type="time" data-f="endTime" value="'+esc(d.endTime)+'"></label>'+
+          '<label><small>Odometer</small><input class="num" inputmode="numeric" data-f="endOdo" value="'+(d.endOdo??'')+'" placeholder="km"></label></div></div>'+
       '</div>'+
+      '<details class="dmore"><summary>Date, copy a past day, remove</summary><div class="dmore-b">'+
+        '<div class="fld"><label class="lbl">Date</label><input type="date" data-f="date" value="'+d.date+'"></div>'+
+        (tpl.length?'<div class="fld"><label class="lbl">Copy a past day</label><select class="fill" data-act="fill"><option value="">Choose…</option>'+tpl.map((x,ti)=>'<option value="'+ti+'">'+esc((x.customer||'—')+' · '+((x.jobs||[]).filter(Boolean).join(' + ')||'no job')+' · '+((x.legs||[]).map(l=>l.dir).filter(Boolean).join(' → ')||'no tolls'))+'</option>').join('')+'</select></div>':'')+
+        '<button class="danger" data-act="del-day">'+(delArm==='d'+d.id?'Tap again to remove this day':'Remove this day')+'</button>'+
+      '</div></details>'+
+      (i<w.days.length-1?'<button class="next" data-act="next-day">Next day ›</button>':'')+
     '</div></section>';
   }).join('')+'<div class="addrow"><button class="addday" data-act="add-day">+ Add day</button><button class="addday" data-act="add-week" title="Add Monday to Friday of the next week to this claim">+ Add next week</button></div></div>';
 }
 function updateTotals(){
   const w=week();let t=0,k=0,n=0;
   if(w){w.days.forEach((d,i)=>{t+=legTotal(d);const kk=km(d);if(kk)k+=kk;if(hasContent(d))n++;
-    const card=$('.day[data-d="'+i+'"]');if(card){card.querySelector('[data-o="dtot"]').textContent=rp(legTotal(d));card.querySelector('[data-o="dkm"]').textContent=kk==null?'–':kk+' km'}})}
+    const card=$('.day[data-d="'+i+'"]');if(card){const q=o=>card.querySelector('[data-o="'+o+'"]');
+      q('dtot').textContent=rp(legTotal(d));q('dkm').textContent=kk==null?'– km':kk+' km';if(q('dtot2'))q('dtot2').textContent=rp(legTotal(d));
+      const c=q('dcust');c.textContent=d.customer||'Not filled in';c.classList.toggle('blank',!d.customer);q('djob').textContent=jobText(d)||(d.auto?'':'Tap to fill in');
+      const m=card.querySelector('.dmark');if(m)m.classList.toggle('done',hasContent(d))}})}
   $('#weekTotal').textContent=rp(t);$('#weekKm').textContent=k.toLocaleString('id-ID')+' km';$('#weekDays').textContent=n;
   if(w){$('#wkLabel').textContent=weekLabel(w)+' '+S.cur.slice(0,4)}
 }
@@ -804,6 +950,13 @@ document.addEventListener('click',e=>{
   const act=b.dataset.act;
   if(act==='new-week'){newWeek();return}
   if(act==='reload-daily'){e.preventDefault();loadDaily(week(),true);return}
+  if(act==='toggle-day'||act==='next-day'){
+    const card0=b.closest('.day');const w0=week();const d0=w0.days[+card0.dataset.d];
+    if(act==='toggle-day')openDay=openDay===d0.id?'_none':d0.id;
+    else{const ds=w0.days;const nx=ds[+card0.dataset.d+1];if(nx)openDay=nx.id}
+    saveRoute=null;renderWeek();
+    const oc=main.querySelector('.day.open');if(oc)oc.scrollIntoView({block:'start',behavior:'smooth'});
+    return}
   const card=b.closest('.day');const w=week();const d=card?w.days[+card.dataset.d]:null;
   if(act==='use-daily'){const f=dailyFill(d.date);if(!f)return;applyFill(d,f);renderWeek();refreshLists()}
   else if(act==='add-leg'){d.legs.push({dir:'',amount:null,remark:''});renderWeek();const ins=main.querySelectorAll('.day[data-d="'+card.dataset.d+'"] [data-f="dir"]');ins[ins.length-1].focus()}
@@ -834,14 +987,14 @@ document.addEventListener('click',e=>{
     const ds=sortedDays(w);const last=ds[ds.length-1];
     const ref=last?last.date:w.start;let start=mondayOf(ref);if(start<=ref)start=addDays(start,7);   // the Monday after the last day
     let prevOdo=last&&last.endOdo!=null?last.endOdo:null;
-    for(let i=0;i<5;i++){const dt=addDays(start,i);if(w.days.some(d=>d.date===dt))continue;const nd=blankDay(dt);if(prevOdo!=null){nd.startOdo=prevOdo;prevOdo=null}w.days.push(nd);if(w.skip)w.skip=w.skip.filter(x=>x!==dt)}
+    for(let i=0;i<5;i++){const dt=addDays(start,i);if(w.days.some(d=>d.date===dt))continue;const nd=blankDay(dt);if(prevOdo!=null){nd.startOdo=prevOdo;prevOdo=null}if(i===0)openDay=nd.id;w.days.push(nd);if(w.skip)w.skip=w.skip.filter(x=>x!==dt)}
     applyDaily(w);renderWeek();loadDaily(w);
   }
   else if(act==='add-day'){
     const ds=sortedDays(w);const last=ds[ds.length-1];
     const nd=blankDay(last?addDays(last.date,1):w.start);if(last&&last.endOdo!=null)nd.startOdo=last.endOdo;
     if(w.skip)w.skip=w.skip.filter(x=>x!==nd.date);
-    w.days.push(nd);applyDaily(w);renderWeek();
+    w.days.push(nd);openDay=nd.id;applyDaily(w);renderWeek();
   }
   else return;
   updateTotals();saveWeek();
@@ -921,6 +1074,8 @@ function reportRows(w){
 }
 
 /* ---------- copy ---------- */
+document.getElementById('moreMenu').addEventListener('click',e=>{if(e.target.closest('.menu button'))setTimeout(()=>{document.getElementById('moreMenu').open=false},0)});
+document.addEventListener('click',e=>{const m=document.getElementById('moreMenu');if(m.open&&!m.contains(e.target))m.open=false});
 $('#copyBtn').onclick=async()=>{
   const w=week();if(!w)return;
   const cols='ABCDEFGHI'.split('');
