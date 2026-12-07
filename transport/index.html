@@ -94,6 +94,7 @@ select.weeksel{width:auto;min-width:170px}
 .saveroute{display:flex;gap:6px;flex-wrap:wrap}
 .saveroute input{width:200px}
 .addday{align-self:flex-start}
+.addrow{display:flex;flex-wrap:wrap;gap:8px}
 .bar{position:sticky;bottom:0;margin-top:18px;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -6px 16px rgba(0,0,0,.06);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .bar .in{position:relative;max-width:860px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
 .tot{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
@@ -669,7 +670,7 @@ function renderWeek(){
         '<div class="point"><span class="tag">End</span><input type="time" data-f="endTime" value="'+esc(d.endTime)+'" aria-label="End time"><input class="num" inputmode="numeric" data-f="endOdo" value="'+(d.endOdo??'')+'" placeholder="Odometer"></div>'+
       '</div>'+
     '</div></section>';
-  }).join('')+'<button class="addday" data-act="add-day">+ Add day</button></div>';
+  }).join('')+'<div class="addrow"><button class="addday" data-act="add-day">+ Add day</button><button class="addday" data-act="add-week" title="Add Monday to Friday of the next week to this claim">+ Add next week</button></div></div>';
 }
 function updateTotals(){
   const w=week();let t=0,k=0,n=0;
@@ -682,7 +683,11 @@ function saveWeek(){if(S.cur)queueSave('w:'+S.cur)}
 
 /* ---------- Daily Report link: customer + job follow your activities on the same date ---------- */
 const DR={};           // date -> [activities] from the Daily Report (only your own entries)
-const DRwk={};         // week start -> true once loaded
+const DRwk={};         // week start -> last date loaded (a claim can run longer than one week)
+/* Date range of a claim: from its first day (or start) to its last day, at least 7 days */
+function claimRange(w){const ds=sortedDays(w);const from=ds.length&&ds[0].date<w.start?ds[0].date:w.start;let to=addDays(w.start,6);if(ds.length&&ds[ds.length-1].date>to)to=ds[ds.length-1].date;return{from,to}}
+const DRbusy={};       // week start -> load in progress (or failed for this range)
+function drLoaded(w){const r=claimRange(w);return !!DRwk[w.start]&&DRwk[w.start].from<=r.from&&DRwk[w.start].to>=r.to}
 const SKIP_TYPES=/^(leave|cuti)$/i;
 function actJob(a){
   const head=[a.activity_type,a.machine].map(x=>(x||'').trim()).filter(Boolean).join(' ');
@@ -708,8 +713,8 @@ function applyFill(d,f){d.customer=f.customer;d.jobs=clone(f.jobs);d.auto=clone(
 /* Fill the days of week w that still follow the Daily Report; add days that have activities but no card yet */
 function applyDaily(w){
   if(!w||!DRwk[w.start])return false;
-  let changed=false;const end=addDays(w.start,6);const skip=w.skip||[];
-  Object.keys(DR).filter(dt=>dt>=w.start&&dt<=end&&dailyFill(dt)).forEach(dt=>{
+  let changed=false;const {from,to}=claimRange(w);const skip=w.skip||[];
+  Object.keys(DR).filter(dt=>dt>=from&&dt<=to&&dailyFill(dt)).forEach(dt=>{
     if(w.days.some(d=>d.date===dt)||skip.includes(dt))return;
     const nd=blankDay(dt);const prev=sortedDays(w).filter(x=>x.date<dt&&x.endOdo!=null).pop();if(prev)nd.startOdo=prev.endOdo;
     w.days.push(nd);w.days.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);changed=true;
@@ -723,25 +728,29 @@ function applyDaily(w){
 }
 async function loadDaily(w,force){
   if(mode!=='cloud'||!w||!window.TC_CLOUD.daily)return;
-  if(DRwk[w.start]&&!force){if(applyDaily(w)){renderWeek();updateTotals();saveWeek()}return}
+  if(drLoaded(w)&&!force){if(applyDaily(w)){renderWeek();updateTotals();saveWeek()}return}
+  const key=w.start+'|'+claimRange(w).to;
+  if(DRbusy[key]&&!force)return;
+  DRbusy[key]=true;
   const btn=$('#syncDaily');btn.disabled=true;
   try{
-    const end=addDays(w.start,6);
-    const rows=await window.TC_CLOUD.daily(w.start,end);
-    for(let d=w.start;d<=end;d=addDays(d,1))DR[d]=[];
+    const {from,to}=claimRange(w);
+    const rows=await window.TC_CLOUD.daily(from,to);
+    for(let d=from;d<=to;d=addDays(d,1))DR[d]=[];
     rows.forEach(r=>(DR[r.report_date]=DR[r.report_date]||[]).push(r));
-    DRwk[w.start]=true;
+    DRwk[w.start]={from,to};
     const ch=applyDaily(w);
     if(w===week()){renderWeek();updateTotals();renderWeekSel()}
     if(ch)queueSave('w:'+w.start);
-    if(force)showMsg(rows.length?'Daily Report: '+rows.length+' activit'+(rows.length===1?'y':'ies')+' this week. Days you changed by hand were left as they are.':'No Daily Report activities of yours in this week yet.');
+    delete DRbusy[key];
+    if(force)showMsg(rows.length?'Daily Report: '+rows.length+' activit'+(rows.length===1?'y':'ies')+' in this claim. Days you changed by hand were left as they are.':'No Daily Report activities of yours in these dates yet.');
   }catch(e){showMsg('Couldn’t read the Daily Report ('+(e&&(e.message||e.code)||'error')+').')}
   btn.disabled=false;
 }
 function dailyBox(d){
   if(mode!=='cloud')return'';
-  const wk=S.cur;if(d.date<wk||d.date>addDays(wk,6))return'<div class="dr"><span class="none">This date is outside this week, so it is not linked to the Daily Report.</span></div>';
-  if(!DRwk[wk])return'<div class="dr"><span class="none">Daily Report: loading…</span></div>';
+  const w=week();
+  if(!drLoaded(w)){setTimeout(()=>loadDaily(w),0);return'<div class="dr"><span class="none">Daily Report: loading… <a href="#" data-act="reload-daily">Retry</a></span></div>'}
   const acts=DR[d.date]||[];
   if(!acts.length)return'<div class="dr"><span class="none">No activity in your <a href="../daily/">Daily Report</a> on this date.</span></div>';
   const follows=followsDaily(d)&&d.auto;
@@ -794,6 +803,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||b.tagName==='SELECT')return;
   const act=b.dataset.act;
   if(act==='new-week'){newWeek();return}
+  if(act==='reload-daily'){e.preventDefault();loadDaily(week(),true);return}
   const card=b.closest('.day');const w=week();const d=card?w.days[+card.dataset.d]:null;
   if(act==='use-daily'){const f=dailyFill(d.date);if(!f)return;applyFill(d,f);renderWeek();refreshLists()}
   else if(act==='add-leg'){d.legs.push({dir:'',amount:null,remark:''});renderWeek();const ins=main.querySelectorAll('.day[data-d="'+card.dataset.d+'"] [data-f="dir"]');ins[ins.length-1].focus()}
@@ -818,6 +828,14 @@ document.addEventListener('click',e=>{
     delArm=null;w.days.splice(+card.dataset.d,1);
     if(dailyFill(d.date)){w.skip=w.skip||[];if(!w.skip.includes(d.date))w.skip.push(d.date)}   // don't bring it back from the Daily Report
     renderWeek();
+  }
+  else if(act==='add-week'){
+    /* Claim longer than one week: add Monday-Friday after the last day */
+    const ds=sortedDays(w);const last=ds[ds.length-1];
+    const ref=last?last.date:w.start;let start=mondayOf(ref);if(start<=ref)start=addDays(start,7);   // the Monday after the last day
+    let prevOdo=last&&last.endOdo!=null?last.endOdo:null;
+    for(let i=0;i<5;i++){const dt=addDays(start,i);if(w.days.some(d=>d.date===dt))continue;const nd=blankDay(dt);if(prevOdo!=null){nd.startOdo=prevOdo;prevOdo=null}w.days.push(nd);if(w.skip)w.skip=w.skip.filter(x=>x!==dt)}
+    applyDaily(w);renderWeek();loadDaily(w);
   }
   else if(act==='add-day'){
     const ds=sortedDays(w);const last=ds[ds.length-1];
