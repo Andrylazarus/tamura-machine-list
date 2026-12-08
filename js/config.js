@@ -29,12 +29,16 @@ window.APP_IS_OWNER = async function (email) {
 
 // ---------- Search boxes: every word must appear somewhere ("SIIX line 3" = customer SIIX + line 3).
 // Words of 1–2 letters/digits must be a whole word, so "line 3" does not match "Line 13". ----------
+// "Line 3", "LINE3", "Line-3", "L3", "Ln 3" are all written as "line3" before comparing.
+window.APP_NORM = function (s) { return String(s || "").toLowerCase().replace(/(^|[^a-z0-9])(?:line|ln|l)[\s._-]*(\d+)(?![0-9])/g, "$1line$2"); };
+window.APP_WORDS = function (q) { var seen = {}; return window.APP_NORM(q).split(/\s+/).filter(function (w) { return w && !seen[w] && (seen[w] = 1); }).slice(0, 6); };
+window.APP_HAS = function (hay, w) {   // hay already normalized
+  if (w.length > 2 && !/^line\d+$/.test(w)) return hay.indexOf(w) >= 0;
+  return new RegExp("(?:^|[^a-z0-9])" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![a-z0-9])").test(hay);
+};
 window.APP_MATCH = function (hay, q) {
-  hay = String(hay || "");
-  return String(q || "").toLowerCase().split(/\s+/).filter(Boolean).every(function (w) {
-    if (w.length > 2) return hay.toLowerCase().indexOf(w) >= 0;
-    return new RegExp("(?:^|[^a-z0-9])" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![a-z0-9])", "i").test(hay);
-  });
+  hay = window.APP_NORM(hay);
+  return window.APP_WORDS(q).every(function (w) { return window.APP_HAS(hay, w); });
 };
 
 // ---------- Automatic log out (shared by every page of the site) ----------

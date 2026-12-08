@@ -72,16 +72,23 @@
     return cols.map(function (c) { return c + ".ilike." + v; }).join(",");
   }
   // Several words: each word may be in a different field ("SIIX line 3" = customer SIIX + line 3)
-  function words(q) { var seen = {}; return q.toLowerCase().split(/\s+/).filter(function (w) { return w && !seen[w] && (seen[w] = 1); }).slice(0, 6); }
+  function words(q) { return window.APP_WORDS(q); }
+  // Value of a field as compared: normalized, and a machine line written as just "3" counts as "line3"
+  function val(row, c) { var v = String(row[c] == null ? "" : row[c]); return window.APP_NORM(c === "line" && /^\s*\d+\s*$/.test(v) ? "line" + v.trim() : v); }
   // Short words ("3", "L2") must be a whole word, so "line 3" does not match "Line 13" or serial "0331"
-  function rx(w) { var e = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return w.length <= 2 ? "(?:^|[^a-z0-9])(" + e + ")(?![a-z0-9])" : "(" + e + ")"; }
-  function inCols(row, cols, w) { var r = new RegExp(rx(w), "i"); return cols.some(function (c) { return r.test(String(row[c] == null ? "" : row[c])); }); }
+  // For highlighting the original text
+  function rx(w) {
+    var ln = w.match(/^line(\d+)$/);
+    if (ln) return "(?:^|[^a-z0-9])((?:line|ln|l)?[\\s._-]*" + ln[1] + ")(?![0-9])";
+    var e = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return w.length <= 2 ? "(?:^|[^a-z0-9])(" + e + ")(?![a-z0-9])" : "(" + e + ")";
+  }
+  function inCols(row, cols, w) { return cols.some(function (c) { return window.APP_HAS(val(row, c), w); }); }
   function hits(row, cols, q) { return words(q).some(function (w) { return inCols(row, cols, w); }); }       // any word (for what to show)
   function matchAll(row, cols, q) { return words(q).every(function (w) { return inCols(row, cols, w); }); }   // every word (what counts as a result)
   // One PostgREST filter: or=(and(or(<word 1 in any column>),or(<word 2 in any column>),…))
   function orEach(query, cols, q) {
-    var ws = words(q);
-    if (ws.length < 2) return query.or(orIlike(cols, q.trim()));
+    var ws = words(q).map(function (w) { var ln = w.match(/^line(\d+)$/); return ln ? ln[1] : w; });
+    if (ws.length < 2) return query.or(orIlike(cols, ws[0] || q.trim()));
     return query.or("and(" + ws.map(function (w) { return "or(" + orIlike(cols, w) + ")"; }).join(",") + ")");
   }
   function get(p) { return Promise.resolve(p).then(function (r) { return r && !r.error ? (r.data || []) : []; }, function () { return []; }); }
@@ -112,7 +119,7 @@
       get((num ? sb.from("tasks").select("id,num,title,details,customer,category,status,due,assignee,assignee_label,kind,updated_at").or(orIlike(G.tasks.cols, q) + ",num.eq." + num)
                : orEach(sb.from("tasks").select("id,num,title,details,customer,category,status,due,assignee,assignee_label,kind,updated_at"), G.tasks.cols, q))
         .order("updated_at", { ascending: false }).limit(LIMIT)),
-      get(words(q).reduce(function (qq, w) { return qq.ilike("body", "%" + w.replace(/[%_]/g, "\\$&") + "%"); },
+      get(words(q).map(function (w) { var ln = w.match(/^line(\d+)$/); return ln ? ln[1] : w; }).reduce(function (qq, w) { return qq.ilike("body", "%" + w.replace(/[%_]/g, "\\$&") + "%"); },
           sb.from("task_notes").select("id,task_id,body,created_at,created_by,tasks(num,title,customer,kind)"))
         .order("created_at", { ascending: false }).limit(LIMIT)),
       get(orEach(sb.from("daily_reports").select("id,report_date,customer,location,machine,activity_type,description,problem,next_action,status,created_by,task_id"), G.daily.cols, q)

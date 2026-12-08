@@ -228,7 +228,7 @@
       if (k !== skip && s.size && !s.has(fval(m, k))) return false;
     }
     var q = state.q.trim().toLowerCase();
-    if (q) { var hay = FIELDS.map(function (f) { return m[f] || ""; }).join(" · "); if (!window.APP_MATCH(hay, q)) return false; }
+    if (q) { var hay = FIELDS.map(function (f) { return m[f] || ""; }).join(" · ") + (/^\s*\d+\s*$/.test(m.line || "") ? " · line" + m.line.trim() : ""); if (!window.APP_MATCH(hay, q)) return false; }
     return true;
   }
   function filtered() { return all().filter(function (m) { return matches(m); }); }
