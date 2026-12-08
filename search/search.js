@@ -71,7 +71,19 @@
     var v = '"*' + q.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[%*]/g, "") + '*"';
     return cols.map(function (c) { return c + ".ilike." + v; }).join(",");
   }
-  function hits(row, cols, q) { var l = q.toLowerCase(); return cols.some(function (c) { return String(row[c] == null ? "" : row[c]).toLowerCase().indexOf(l) >= 0; }); }
+  // Several words: each word may be in a different field ("SIIX line 3" = customer SIIX + line 3)
+  function words(q) { var seen = {}; return q.toLowerCase().split(/\s+/).filter(function (w) { return w && !seen[w] && (seen[w] = 1); }).slice(0, 6); }
+  // Short words ("3", "L2") must be a whole word, so "line 3" does not match "Line 13" or serial "0331"
+  function rx(w) { var e = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return w.length <= 2 ? "(?:^|[^a-z0-9])(" + e + ")(?![a-z0-9])" : "(" + e + ")"; }
+  function inCols(row, cols, w) { var r = new RegExp(rx(w), "i"); return cols.some(function (c) { return r.test(String(row[c] == null ? "" : row[c])); }); }
+  function hits(row, cols, q) { return words(q).some(function (w) { return inCols(row, cols, w); }); }       // any word (for what to show)
+  function matchAll(row, cols, q) { return words(q).every(function (w) { return inCols(row, cols, w); }); }   // every word (what counts as a result)
+  // One PostgREST filter: or=(and(or(<word 1 in any column>),or(<word 2 in any column>),…))
+  function orEach(query, cols, q) {
+    var ws = words(q);
+    if (ws.length < 2) return query.or(orIlike(cols, q.trim()));
+    return query.or("and(" + ws.map(function (w) { return "or(" + orIlike(cols, w) + ")"; }).join(",") + ")");
+  }
   function get(p) { return Promise.resolve(p).then(function (r) { return r && !r.error ? (r.data || []) : []; }, function () { return []; }); }
 
   var GROUPS = [
@@ -97,27 +109,29 @@
     $("sHint").hidden = true; $("sOut").innerHTML = '<div class="s-load"></div>';
     var num = (q.match(/^(?:tsk[\s-]*)?0*(\d{1,6})$/i) || [])[1];
     var jobs = [
-      get(sb.from("tasks").select("id,num,title,details,customer,category,status,due,assignee,assignee_label,kind,updated_at")
-        .or(orIlike(G.tasks.cols, q) + (num ? ",num.eq." + num : "")).order("updated_at", { ascending: false }).limit(LIMIT)),
-      get(sb.from("task_notes").select("id,task_id,body,created_at,created_by,tasks(num,title,customer,kind)")
-        .ilike("body", "%" + q.replace(/[%_]/g, "\\$&") + "%").order("created_at", { ascending: false }).limit(LIMIT)),
-      get(sb.from("daily_reports").select("id,report_date,customer,location,machine,activity_type,description,problem,next_action,status,created_by,task_id")
-        .or(orIlike(G.daily.cols, q)).order("report_date", { ascending: false }).limit(LIMIT)),
-      get(sb.from("machines").select("id,customer,brand,kind,model,line,serial,ip,location,notes,next_cal,status")
-        .or(orIlike(G.machines.cols, q)).order("customer").limit(LIMIT)),
-      get(sb.from("stock_items").select("id,kind,brand,model,name,part_no,qty,unit,location,notes")
-        .or(orIlike(G.stock.cols, q)).order("name").limit(LIMIT))
+      get((num ? sb.from("tasks").select("id,num,title,details,customer,category,status,due,assignee,assignee_label,kind,updated_at").or(orIlike(G.tasks.cols, q) + ",num.eq." + num)
+               : orEach(sb.from("tasks").select("id,num,title,details,customer,category,status,due,assignee,assignee_label,kind,updated_at"), G.tasks.cols, q))
+        .order("updated_at", { ascending: false }).limit(LIMIT)),
+      get(words(q).reduce(function (qq, w) { return qq.ilike("body", "%" + w.replace(/[%_]/g, "\\$&") + "%"); },
+          sb.from("task_notes").select("id,task_id,body,created_at,created_by,tasks(num,title,customer,kind)"))
+        .order("created_at", { ascending: false }).limit(LIMIT)),
+      get(orEach(sb.from("daily_reports").select("id,report_date,customer,location,machine,activity_type,description,problem,next_action,status,created_by,task_id"), G.daily.cols, q)
+        .order("report_date", { ascending: false }).limit(LIMIT)),
+      get(orEach(sb.from("machines").select("id,customer,brand,kind,model,line,serial,ip,location,notes,next_cal,status"), G.machines.cols, q)
+        .order("customer").limit(LIMIT)),
+      get(orEach(sb.from("stock_items").select("id,kind,brand,model,name,part_no,qty,unit,location,notes"), G.stock.cols, q)
+        .order("name").limit(LIMIT))
     ];
     Promise.all(jobs).then(function (r) {
       if (my !== seq) return;
       var isNum = function (t) { return num && Number(t.num) === Number(num); };
       state.res = {
-        tasks: r[0].filter(function (t) { return t.kind !== "activity" && (isNum(t) || hits(t, G.tasks.cols, q)); })
+        tasks: r[0].filter(function (t) { return t.kind !== "activity" && (isNum(t) || matchAll(t, G.tasks.cols, q)); })
           .sort(function (a, b) { return (isNum(b) ? 1 : 0) - (isNum(a) ? 1 : 0); }),
-        notes: r[1].filter(function (n) { return (!n.tasks || n.tasks.kind !== "activity") && hits(n, G.notes.cols, q); }),
-        daily: r[2].filter(function (d) { return hits(d, G.daily.cols, q); }),
-        machines: r[3].filter(function (m) { return m.status !== "rejected" && hits(m, G.machines.cols, q); }),
-        stock: r[4].filter(function (s) { return hits(s, G.stock.cols, q); })
+        notes: r[1].filter(function (n) { return (!n.tasks || n.tasks.kind !== "activity") && matchAll(n, G.notes.cols, q); }),
+        daily: r[2].filter(function (d) { return matchAll(d, G.daily.cols, q); }),
+        machines: r[3].filter(function (m) { return m.status !== "rejected" && matchAll(m, G.machines.cols, q); }),
+        stock: r[4].filter(function (s) { return matchAll(s, G.stock.cols, q); })
       };
       if (state.tab !== "all" && !state.res[state.tab].length) state.tab = "all";
       render();
@@ -126,16 +140,22 @@
 
   // ---------- results ----------
   function mark(text, q) {
-    var s = String(text == null ? "" : text), l = s.toLowerCase(), ql = q.toLowerCase(), out = "", i = 0, j;
-    if (!ql) return esc(s);
-    while ((j = l.indexOf(ql, i)) >= 0) { out += esc(s.slice(i, j)) + "<mark>" + esc(s.slice(j, j + ql.length)) + "</mark>"; i = j + ql.length; }
+    var s = String(text == null ? "" : text), ws = words(q).sort(function (a, b) { return b.length - a.length; });
+    if (!ws.length) return esc(s);
+    var re = new RegExp(ws.map(rx).join("|"), "gi"), out = "", i = 0, mm;
+    while ((mm = re.exec(s))) {
+      var hit = mm.slice(1).filter(function (x) { return x != null; })[0] || mm[0], at = mm.index + mm[0].lastIndexOf(hit);
+      out += esc(s.slice(i, at)) + "<mark>" + esc(hit) + "</mark>"; i = at + hit.length;
+      if (mm[0].length === 0) re.lastIndex++;
+    }
     return out + esc(s.slice(i));
   }
   // A short piece of a long text, around the first match
   function snip(text, q, len) {
     var s = String(text || "").replace(/\s+/g, " ").trim(); len = len || 160;
     if (s.length <= len) return mark(s, q);
-    var at = s.toLowerCase().indexOf(q.toLowerCase());
+    var low = s.toLowerCase(), at = -1;
+    words(q).forEach(function (w) { var k = low.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; });
     var from = Math.max(0, Math.min(at - 50, s.length - len));
     if (at < 0) from = 0;
     return (from > 0 ? "…" : "") + mark(s.slice(from, from + len), q) + (from + len < s.length ? "…" : "");
@@ -161,7 +181,7 @@
     daily: function (d, q) {
       var title = [d.activity_type, d.customer].filter(Boolean).join(" · ") || "Activity";
       var body = hits(d, ["description"], q) ? d.description : firstHit(d, ["problem", "next_action", "machine", "location"], q) || d.description;
-      return '<a class="s-r" href="../daily/?date=' + encodeURIComponent(d.report_date) + "&q=" + encodeURIComponent(q) + '"><div class="s-t">' + mark(title, q) + "</div>" +
+      return '<a class="s-r" href="../daily/?date=' + encodeURIComponent(d.report_date) + (words(q).length === 1 ? "&q=" + encodeURIComponent(q) : "") + '"><div class="s-t">' + mark(title, q) + "</div>" +
         meta([m(esc(fmtDate(d.report_date))), person(d.created_by) ? m(esc(person(d.created_by))) : "", d.machine ? m(mark(d.machine, q)) : "", d.task_id ? m("Linked to a ticket") : ""]) +
         '<div class="s-s">' + snip(body, q) + "</div></a>";
     },
