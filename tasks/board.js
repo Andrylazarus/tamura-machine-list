@@ -312,7 +312,7 @@
   const current = () => state.tasks.find(t => t.id === state.editing);
   const canDelete = (t) => state.role === "admin" || t.created_by === state.me;
   function renderMeta(t) {
-    $("metaLine").textContent = "Created " + fmtTime(t.created_at) + " by " + (personName(t.created_by) || (!t.created_by && t.machine_id ? "the system (calibration due)" : "someone")) +
+    $("metaLine").textContent = "Created " + fmtTime(t.created_at) + " by " + (personName(t.created_by) || "someone") +
       (t.updated_at && t.updated_at !== t.created_at ? " · Last updated " + fmtTime(t.updated_at) + " by " + (personName(t.updated_by) || "someone") : "");
     const url = calUrl(t); $("calLink").hidden = !url; if (url) $("calLink").href = url;
   }
@@ -406,7 +406,7 @@
       h("dl", { class: "v-props" },
         prop("Assigned to", who ? h("span", { class: "who" }, h("span", { class: "ini", text: initials(who) }), h("span", { text: who + (t.assignee === state.me ? " (you)" : "") })) : h("span", { class: "muted", text: "Unassigned" })),
         isAct(t) ? prop("Date", h("span", { text: dueText })) : !isAct(t) ? prop("Work date", t.due ? workChip(t) : h("span", { class: "muted", text: "Not set" })) : null,
-        isAct(t) ? null : prop("Created", h("span", { text: fmtTime(t.created_at) + (personName(t.created_by) ? " by " + personName(t.created_by) : !t.created_by && t.machine_id ? " automatically (calibration due)" : "") })),
+        isAct(t) ? null : prop("Created", h("span", { text: fmtTime(t.created_at) + (personName(t.created_by) ? " by " + personName(t.created_by) : "") })),
         prop("Customer", t.customer || "–"),
         prop("Category", t.category || "–"),
         ccList.length ? prop("CC", ccList.join(", ")) : null),

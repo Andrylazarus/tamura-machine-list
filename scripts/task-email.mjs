@@ -131,10 +131,7 @@ async function buildEmail(t, events, threadNotes) {
   for (const ev of events) {
     const actor = esc(ev.actor ? nameOf(ev.actor) : "Someone");
     const when = fmtTime(ev.created_at);
-    if (ev.event === "created" && !ev.actor && t.machine_id) {
-      blocks.push(p(`Created automatically: calibration of this machine is due. Please assign an engineer.`));
-      textParts.push(`Created automatically: calibration of this machine is due (${when}). Please assign an engineer.`);
-    } else if (ev.event === "created") {
+    if (ev.event === "created") {
       blocks.push(p(`<b>${actor}</b> created this task.`));
       textParts.push(`${nameOf(ev.actor)} created this task (${when}).`);
     } else if (ev.event === "updated") {
@@ -235,8 +232,6 @@ for (const taskId of taskIds) {
     const watchers = new Set([t.assignee, t.created_by, ...thread.map((n) => n.created_by), ...actors].filter(Boolean));
     let to = [...new Set([...watchers].map(emailOf).filter(isEmail).map((e) => e.toLowerCase()))];
     let cc = [...new Set((t.cc_emails || []).filter(isEmail).map(ccMail))].filter((e) => CC_ALLOWED.has(e) && !to.includes(e));
-    // Automatic calibration tickets (supabase/calibration-auto.sql) have nobody yet: tell the admins
-    if (!to.length && !cc.length && !t.created_by) to = profiles.filter((p) => p.role === "admin").map((p) => ccMail(p.email)).filter(isEmail);
     if (!to.length && cc.length) { to = cc; cc = []; }
     if (!to.length) { console.log(`- ${code(t)}: nobody else to tell`); await markSent(); continue; }
 
