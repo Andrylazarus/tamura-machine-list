@@ -837,7 +837,7 @@
   }
   function drawMachPick() {
     const box = $("machPick"), cust = $("fCustomer").value.trim().toLowerCase(), f = $("machFilter").value.trim().toLowerCase();
-    const all = state.machines;
+    const all = state.machines.filter(m => !/review/i.test(m.kind || ""));   // review stations are not calibrated
     let list = cust ? all.filter(m => (m.customer || "").toLowerCase() === cust) : [];
     if (cust && !list.length) list = all.filter(m => (m.customer || "").toLowerCase().includes(cust) || cust.includes((m.customer || "").toLowerCase()));
     for (const id of machSel) if (!list.some(m => m.id === id)) { const m = all.find(x => x.id === id); if (m) list.unshift(m); }

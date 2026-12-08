@@ -5,7 +5,7 @@
 --   Last calibration = the ticket's work date (or the day it was marked Done if no work date)
 --   Next calibration = last calibration + the machine's usual interval
 --                      (the months between its previous last and next calibration; 12 months if unknown)
--- Nothing changes in the Machine List before the ticket is Done.
+-- Nothing changes in the Machine List before the ticket is Done. Review stations are never included.
 -- Run once in Supabase → SQL Editor, after tasks.sql. Safe to run again.
 -- =====================================================================
 
@@ -35,7 +35,8 @@ begin
                          when m.last_cal is not null and m.next_cal is not null and m.next_cal > m.last_cal
                            then least(36, greatest(1, round((m.next_cal - m.last_cal) / 30.44)::int))
                          else 12 end))::date
-     where m.id = any (new.machine_ids);
+     where m.id = any (new.machine_ids)
+       and coalesce(m.kind, '') !~* 'review';   -- review stations are not calibrated
   end if;
   return new;
 end;
