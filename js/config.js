@@ -27,6 +27,16 @@ window.APP_IS_OWNER = async function (email) {
   } catch (e) { return false; }
 };
 
+// ---------- Search boxes: every word must appear somewhere ("SIIX line 3" = customer SIIX + line 3).
+// Words of 1–2 letters/digits must be a whole word, so "line 3" does not match "Line 13". ----------
+window.APP_MATCH = function (hay, q) {
+  hay = String(hay || "");
+  return String(q || "").toLowerCase().split(/\s+/).filter(Boolean).every(function (w) {
+    if (w.length > 2) return hay.toLowerCase().indexOf(w) >= 0;
+    return new RegExp("(?:^|[^a-z0-9])" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![a-z0-9])", "i").test(hay);
+  });
+};
+
 // ---------- Automatic log out (shared by every page of the site) ----------
 (function () {
   var minutes = Number(window.APP_CONFIG.AUTO_LOGOUT_MINUTES) || 0;

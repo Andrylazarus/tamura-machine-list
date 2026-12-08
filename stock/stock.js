@@ -115,7 +115,7 @@
   function matches(m, skip) {
     for (var i = 0; i < FACETS.length; i++) { var k = FACETS[i].k, s = state.sel[k]; if (k !== skip && s.size && !s.has(fval(m, k))) return false; }
     var q = state.q.trim().toLowerCase();
-    if (q && [m.name, m.brand, m.model, m.partNo, m.location, m.condition, m.notes, KIND_LABEL[m.kind]].join(" ").toLowerCase().indexOf(q) < 0) return false;
+    if (q && !window.APP_MATCH([m.name, m.brand, m.model, m.partNo, m.location, m.condition, m.notes, KIND_LABEL[m.kind]].join(" · "), q)) return false;
     return true;
   }
   function filtered() { return all().filter(function (m) { return matches(m); }); }

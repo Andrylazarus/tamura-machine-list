@@ -261,7 +261,7 @@
   function matches(m, skip) {
     for (var i = 0; i < FACETS.length; i++) { var k = FACETS[i].k, s = state.sel[k]; if (k !== skip && s.size && !s.has(fval(m, k))) return false; }
     var q = state.q.trim().toLowerCase();
-    if (q && [m.problem, m.description, m.customer, m.location, m.machine, m.type, m.next, who(m.by)].join(" ").toLowerCase().indexOf(q) < 0) return false;
+    if (q && !window.APP_MATCH([m.problem, m.description, m.customer, m.location, m.machine, m.type, m.next, who(m.by)].join(" · "), q)) return false;
     return true;
   }
   function filtered() { return all().filter(function (m) { return matches(m); }); }
