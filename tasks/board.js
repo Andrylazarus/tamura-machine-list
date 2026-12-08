@@ -126,8 +126,8 @@
       }
       return true;
     }).sort((a, b) => {
-      // Calibration: by work date (soonest first, no date last); other tasks: newest first
-      if (state.sec === "calibration" && PAGE !== "schedule") { const ad = a.due || "9999", bd = b.due || "9999"; if (ad !== bd) return ad < bd ? -1 : 1; }
+      // By work date (soonest first); tasks without a work date after, newest first
+      if (PAGE !== "schedule") { const ad = a.due || "9999", bd = b.due || "9999"; if (ad !== bd) return ad < bd ? -1 : 1; }
       return (b.created_at || "") < (a.created_at || "") ? -1 : (b.created_at || "") > (a.created_at || "") ? 1 : 0;   // newest first
     });
   }
@@ -157,7 +157,7 @@
     const el = h("button", { class: "card st-" + (t.status || "todo"), type: "button", draggable: "true", onclick: () => openDrawer(t) },
       h("div", { class: "row" }, h("span", { class: "code", text: codeOf(t) }), dlButton(t, true)),
       h("div", { class: "t", text: t.title }),
-      h("div", { class: "chips" }, isCal(t) && t.due ? workChip(t) : createdChip(t), t.category ? h("span", { class: "chip", text: t.category }) : null, t.customer ? h("span", { class: "chip", text: t.customer }) : null),
+      h("div", { class: "chips" }, t.due ? workChip(t) : createdChip(t), t.category ? h("span", { class: "chip", text: t.category }) : null, t.customer ? h("span", { class: "chip", text: t.customer }) : null),
       h("div", { class: "row" }, whoNode(t), h("span", { class: "card-counts" },
         fileCount(t) ? h("span", { class: "notes-n", title: "Files in ticket updates", text: "\u{1F4CE} " + fileCount(t) }) : null,
         n ? h("span", { class: "notes-n", title: "Messages in the discussion", text: "\u{1F4AC} " + n }) : null))
@@ -189,7 +189,7 @@
     { k: "title", label: "Task", val: t => (t.title || "").toLowerCase(), cell: t => h("td", null, h("b", { text: t.title })) },
     { k: "status", label: "Status", val: t => STATUSES.findIndex(s => s.id === t.status), cell: t => { const s = STATUSES.find(x => x.id === t.status) || STATUSES[0]; return h("td", null, h("span", { class: "status-pill", style: "color:" + s.color + ";border:1px solid currentColor", text: s.label })); } },
     { k: "who", label: "Assigned to", val: t => (assigneeName(t) || "\uffff").toLowerCase(), cell: t => h("td", null, whoNode(t)) },
-    { k: "work", label: "Work date", cal: true, val: t => t.due || "9999-12-31", cell: t => h("td", { class: "num" }, workChip(t) || h("span", { class: "muted", text: "Not set" })) },
+    { k: "work", label: "Work date", val: t => t.due || "9999-12-31", cell: t => h("td", { class: "num" }, workChip(t) || h("span", { class: "muted", text: "Not set" })) },
     { k: "created", label: "Created", val: t => t.created_at || "", cell: t => h("td", { class: "num", title: fmtTime(t.created_at) }, createdDate(t) || "–") },
     { k: "files", label: "Service report", val: t => -fileList(t.files).length, cell: t => h("td", null, dlButton(t) || h("span", { class: "muted", text: "–" })) },
     { k: "customer", label: "Customer", val: t => (t.customer || "\uffff").toLowerCase(), cell: t => h("td", null, t.customer || "–") }
@@ -405,7 +405,7 @@
       h("h3", { class: "v-title", text: t.title }),
       h("dl", { class: "v-props" },
         prop("Assigned to", who ? h("span", { class: "who" }, h("span", { class: "ini", text: initials(who) }), h("span", { text: who + (t.assignee === state.me ? " (you)" : "") })) : h("span", { class: "muted", text: "Unassigned" })),
-        isAct(t) ? prop("Date", h("span", { text: dueText })) : isCal(t) ? prop("Work date", t.due ? workChip(t) : h("span", { class: "muted", text: "Not set" })) : null,
+        isAct(t) ? prop("Date", h("span", { text: dueText })) : !isAct(t) ? prop("Work date", t.due ? workChip(t) : h("span", { class: "muted", text: "Not set" })) : null,
         isAct(t) ? null : prop("Created", h("span", { text: fmtTime(t.created_at) + (personName(t.created_by) ? " by " + personName(t.created_by) : "") })),
         prop("Customer", t.customer || "–"),
         prop("Category", t.category || "–"),
@@ -473,7 +473,7 @@
     const row = {
       kind: drawerKind, start_time: act ? ($("fStart").value || null) : null, end_time: act ? ($("fEnd").value || null) : null,
       title, details: $("fDesc").value.trim(), status: act ? (current() ? current().status : "todo") : $("fStatus").value, priority: (current() && current().priority) || "medium",   // priority is no longer shown or edited
-      due: act || $("fCategory").value === "Calibration" ? ($("fDue").value || null) : ((current() && current().due) || null), category: $("fCategory").value, customer: $("fCustomer").value.trim(),
+      due: $("fDue").value || null,   // activities: date; tasks: work date category: $("fCategory").value, customer: $("fCustomer").value.trim(),
       assignee: a && a !== OTHER ? a : null, assignee_label: a === OTHER ? $("fAssigneeLabel").value.trim() : ""
     };
     if (state.ccReady && $("ccPick") && !act) {
@@ -813,7 +813,7 @@
   try { setSec(localStorage.getItem("ttb-sec") || "tasks"); } catch (_) { setSec("tasks"); }
   // Date field: activities ("Date") and calibration tasks ("Work date"); other tasks have none
   function syncWorkDate() {
-    const act = drawerKind === "activity", cal = !act && $("fCategory").value === "Calibration";
+    const act = drawerKind === "activity", cal = !act;   // every task has a work date
     $("lDue").textContent = act ? "Date" : "Work date";
     $("fDue").closest("label").hidden = !(act || cal);
   }
