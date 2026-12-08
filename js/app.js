@@ -481,9 +481,78 @@
     $("mfSet").hidden = !(m && state.hasFiles);
     if (m && state.hasFiles) TFiles.archive($("mfBox"), sb, { machineId: m._id, label: [m.customer, m.model || m.kind, m.serial].filter(Boolean).join(" · "), userId: state.user && state.user.id, isAdmin: isAdmin(), toast: toast, people: state.people });
     else $("mfBox").innerHTML = "";
-    $("dlgEdit").showModal();
+    viewOnly = !!m;   // an existing machine opens on its details; Edit switches to the form
+    setMode(viewOnly, m, canEdit);
+    if (!$("dlgEdit").open) $("dlgEdit").showModal();
+    $("dlgEdit").querySelector(".dlg-body").scrollTop = 0;
     if (!m && canEdit) setTimeout(function () { $(preset.customer ? "e_kind" : "e_customer").focus(); }, 30);
   }
+
+  // ---------- machine details (view) ----------
+  var viewOnly = false;
+  function setMode(view, m, canEdit) {
+    var form = $("editForm");
+    form.classList.toggle("viewing", view);
+    $("mView").hidden = !view;
+    if (view) renderView(m);
+    $("btnSave").hidden = view || !canEdit;
+    $("btnEditMode").hidden = !(view && canEdit);
+    $("btnViewMode").hidden = view || !m;
+    $("btnCloseDlg").hidden = !view && !!m;
+    $("delArea").hidden = view;
+    $("editMeta").hidden = view;
+    $("editTitle").textContent = !m ? "Add machine" : view ? "Machine details" : "Edit machine";
+  }
+  $("btnEditMode").addEventListener("click", function () {
+    if (!editing) return;
+    setMode(false, editing, canEditMachine(editing));
+    $("dlgEdit").querySelector(".dlg-body").scrollTop = 0;
+    setTimeout(function () { $("e_customer").focus(); }, 30);
+  });
+  $("btnViewMode").addEventListener("click", function () { if (editing) openEdit(editing._id); });   // drop the changes, back to details
+
+  function renderView(m) {
+    var ci = calInfo(m), PILLC = { overdue: "bad", due: "warn", ok: "ok", none: "none" };
+    var row = function (label, value, cls) { return value ? '<div class="mv-f' + (cls ? " " + cls : "") + '"><dt>' + esc(label) + '</dt><dd>' + value + "</dd></div>" : ""; };
+    var txt = function (v) { return v ? esc(v) : ""; };
+    var sec = function (title, rows) { return rows ? '<section class="mv-sec"><h4>' + title + '</h4><dl class="mv-grid">' + rows + "</dl></section>" : ""; };
+    var disks = parseDisks(m.disks || "").map(function (d) { return [d.type, d.size].filter(Boolean).join(" "); }).filter(Boolean);
+    var name = [m.brand, m.model].filter(Boolean).join(" ") || m.kind || "Machine";
+    var nextTxt = ci.next ? fmtDate(iso(ci.next)) : "Not set";
+    var h = '<div class="mv-hero">' +
+      '<div class="mv-id"><span class="mv-kind">' + esc((m.kind || "?").slice(0, 14)) + '</span><div class="mv-t"><h3>' + esc(name) + "</h3>" +
+        '<p>' + esc([m.customer, m.line].filter(Boolean).join(" · ")) + (m.status === "pending" ? ' <span class="pill wait">Waiting for approval</span>' : "") + "</p>" +
+        (m.serial ? '<p class="mv-sn"><span>S/N</span> <b class="mono">' + esc(m.serial) + '</b> <button class="mv-copy" type="button" data-copy="' + esc(m.serial) + '" title="Copy serial number">Copy</button></p>' : "") + "</div></div>" +
+      '<div class="mv-cal ' + ci.status + '"><span class="k">Next calibration</span><b>' + esc(nextTxt) + (ci.est ? ' <small>(estimated)</small>' : "") + "</b>" +
+        '<span class="pill ' + PILLC[ci.status] + '">' + esc(ci.status === "none" ? "No date" : ci.status === "ok" ? "Up to date" : ci.label) + "</span>" +
+        '<span class="k2">' + (m.lastCal ? "Last " + esc(fmtDate(m.lastCal)) : "No last calibration") + (m.checkBy ? " · by " + esc(m.checkBy) : "") + "</span></div>" +
+      "</div>";
+    h += sec("Machine", row("Customer", txt(m.customer)) + row("Brand", txt(m.brand)) + row("Kind", txt(m.kind)) + row("Model", txt(m.model)) +
+      row("Line", txt(m.line)) + row("Serial number", txt(m.serial), "mv-mono") + row("Manufactured", txt(fmtMonth(m.mfg))) + row("Location", txt(m.location)));
+    h += sec("Software &amp; calibration", row("Current version", txt(m.version), "mv-mono") + row("Last calibration", txt(fmtDate(m.lastCal))) +
+      row("Next calibration", txt(fmtDate(m.nextCal))) + row("Checked by", txt(m.checkBy)));
+    h += sec("PC specifications", row("IP address", txt(m.ip), "mv-mono") + row("OS", txt(m.os)) + row("PC model", txt(m.pcModel)) + row("Memory", txt(m.memory)) +
+      row("VGA", txt(m.vga)) + row("Hard disks", disks.map(esc).join("<br>")));
+    if (m.notes) h += '<section class="mv-sec"><h4>Notes</h4><p class="mv-notes">' + esc(m.notes) + "</p></section>";
+    h += '<section class="mv-sec" id="mvTickets" hidden><h4>Calibration tickets</h4><div class="mv-tix"></div></section>';
+    h += '<p class="mv-meta">' + esc((who(m) ? "Added by " + who(m) + ". " : "") + (m.updatedAt ? "Last changed " + new Date(m.updatedAt).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) + "." : "")) + "</p>";
+    $("mView").innerHTML = h;
+    // Team Task calibration tickets that include this machine (supabase/task-machines.sql)
+    try { sb.from("tasks").select("id,num,title,status,due").contains("machine_ids", [m._id]).order("due", { ascending: false, nullsFirst: false }).limit(10).then(function (res) {
+      var box = $("mvTickets"); if (!box || res.error || !res.data || !res.data.length || !editing || editing._id !== m._id) return;
+      var ST = { todo: "To do", progress: "In progress", waiting: "Waiting", done: "Done" };
+      box.querySelector(".mv-tix").innerHTML = res.data.map(function (t) {
+        return '<a class="mv-tk" href="tasks/?task=' + encodeURIComponent(t.id) + '"><span class="code">TSK-' + String(t.num).padStart(3, "0") + "</span><b>" + esc(t.title) + "</b>" +
+          '<span class="mv-tk-m">' + esc(ST[t.status] || t.status) + (t.due ? " · " + esc(fmtDate(t.due)) : "") + "</span></a>";
+      }).join("");
+      box.hidden = false;
+    }, function () {}); } catch (e) { /* tickets list is optional */ }
+  }
+  $("mView").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-copy]"); if (!b) return;
+    var v = b.dataset.copy;
+    (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { toast("Serial number copied"); }, function () { toast(v); });
+  });
   $("btnAdd").addEventListener("click", function () { openEdit(null); });
 
   // Hard disks: any number of rows (type + size), kept in the hidden e_disks field as one text

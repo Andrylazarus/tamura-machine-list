@@ -16,7 +16,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261202c">
+<link rel="stylesheet" href="styles.css?v=20261208a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.1/dist/umd/supabase.js"></script>
 <script>if (!window.supabase || !window.supabase.createClient) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>');</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -213,7 +213,8 @@
   <form class="dlg" id="editForm" method="dialog">
     <div class="dlg-head"><h2 id="editTitle">Add machine</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
     <div class="dlg-body">
-      <fieldset><legend>Machine</legend>
+      <div class="mv" id="mView" hidden></div>
+      <fieldset class="edit-only"><legend>Machine</legend>
         <label><span class="req">Customer</span><input id="e_customer" list="custList" required autocomplete="off"></label>
         <label>Brand<input id="e_brand" list="brandList" autocomplete="off" placeholder="Koh Young, Tamura…"></label>
         <label><span class="req">Kind</span><input id="e_kind" list="kindList" required autocomplete="off" placeholder="SPI, AOI, Reflow…"></label>
@@ -223,13 +224,13 @@
         <label>Manufactured (month)<input id="e_mfg" type="month"></label>
         <label>Location<input id="e_location"></label>
       </fieldset>
-      <fieldset><legend>Software &amp; calibration</legend>
+      <fieldset class="edit-only"><legend>Software &amp; calibration</legend>
         <label>Current version<input id="e_version" class="mono"></label>
         <label>Last calibration<input id="e_lastCal" type="date"></label>
         <label>Next calibration<input id="e_nextCal" type="date"></label>
         <label>Checked by<input id="e_checkBy"></label>
       </fieldset>
-      <fieldset><legend>PC specifications</legend>
+      <fieldset class="edit-only"><legend>PC specifications</legend>
         <label>IP address<input id="e_ip" class="mono" placeholder="192.168.0.10"></label>
         <label>OS<input id="e_os" list="osList"></label>
         <label>PC model<input id="e_pcModel"></label>
@@ -243,7 +244,7 @@
           <span class="help" id="diskHelp" hidden>Run the latest supabase/brand.sql in Supabase to switch this field on.</span>
         </div>
       </fieldset>
-      <fieldset><legend>Notes</legend>
+      <fieldset class="edit-only"><legend>Notes</legend>
         <label class="wide">Notes<textarea id="e_notes" rows="2" placeholder="e.g. Need new mirror"></textarea></label>
       </fieldset>
       <fieldset id="mfSet" hidden><legend>Service reports &amp; certificates</legend>
@@ -254,8 +255,10 @@
     <div class="dlg-foot">
       <div id="delArea"></div>
       <div class="r">
-        <button class="btn" type="button" data-close>Close</button>
+        <button class="btn" type="button" data-close id="btnCloseDlg">Close</button>
+        <button class="btn" type="button" id="btnViewMode" hidden>Cancel</button>
         <button class="btn ok" type="button" id="btnApprove" hidden>Approve</button>
+        <button class="btn primary" type="button" id="btnEditMode" hidden>✎ Edit</button>
         <button class="btn primary" type="submit" id="btnSave">Save machine</button>
       </div>
     </div>
@@ -300,6 +303,6 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="js/files.js?v=20261202a"></script>
-<script src="js/app.js?v=20261208c"></script>
+<script src="js/app.js?v=20261208e"></script>
 </body>
 </html>
