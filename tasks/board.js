@@ -828,6 +828,8 @@
 
   // ---------- Machines of a calibration ticket (supabase/task-machines.sql) ----------
   let machSel = new Set();
+  // Only AOI and SPI machines are calibrated (by "Kind" in the Machine List; review stations never)
+  const calibratable = (m) => { const k = String(m.kind || "") || String(m.model || ""); return /\b(aoi|spi)\b/i.test(k) && !/review/i.test(k); };
   const machName = (m) => [m.brand, m.kind, m.model].filter(Boolean).join(" ") || "Machine";
   const fmtD = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–");
   function syncMachines() {
@@ -837,7 +839,7 @@
   }
   function drawMachPick() {
     const box = $("machPick"), cust = $("fCustomer").value.trim().toLowerCase(), f = $("machFilter").value.trim().toLowerCase();
-    const all = state.machines.filter(m => !/review/i.test(m.kind || ""));   // review stations are not calibrated
+    const all = state.machines.filter(calibratable);
     let list = cust ? all.filter(m => (m.customer || "").toLowerCase() === cust) : [];
     if (cust && !list.length) list = all.filter(m => (m.customer || "").toLowerCase().includes(cust) || cust.includes((m.customer || "").toLowerCase()));
     for (const id of machSel) if (!list.some(m => m.id === id)) { const m = all.find(x => x.id === id); if (m) list.unshift(m); }

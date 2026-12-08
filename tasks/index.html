@@ -153,7 +153,7 @@
       <input class="field" id="fCustomer" maxlength="120" list="customerList" placeholder="Required, e.g. PT Polytron" required>
     </label>
     <datalist id="customerList"></datalist>
-    <div class="f" id="machWrap" hidden>Machines <span class="hint">(tick the machines of this calibration; when the ticket is Done, their calibration dates in the Machine List follow the work date)</span>
+    <div class="f" id="machWrap" hidden>Machines <span class="hint">(AOI and SPI machines of this customer: tick the ones of this calibration; when the ticket is Done, their calibration dates in the Machine List follow the work date)</span>
       <input class="field" id="machFilter" type="search" placeholder="Filter by line, serial or model…" aria-label="Filter machines">
       <div class="mach-pick" id="machPick" role="group" aria-label="Machines"></div>
     </div>
@@ -202,6 +202,6 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="../js/files.js?v=20261202a"></script>
-<script src="board.js?v=20261208e"></script>
+<script src="board.js?v=20261208f"></script>
 </body>
 </html>
