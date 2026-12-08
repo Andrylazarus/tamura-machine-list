@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Team Task (Calibration) ↔ Machine List.
 -- A calibration ticket lists the machines of the visit (picked by customer, line or serial number).
--- When the ticket moves to Done, every machine on it gets:
+-- When the ticket moves to Done (or a Done ticket gets machines or a new work date), every machine on it gets:
 --   Last calibration = the ticket's work date (or the day it was marked Done if no work date)
 --   Next calibration = last calibration + the machine's usual interval
 --                      (the months between its previous last and next calibration; 12 months if unknown)
@@ -26,8 +26,11 @@ set search_path = public
 as $$
 declare d date;
 begin
-  if new.status = 'done' and (tg_op = 'INSERT' or old.status is distinct from 'done')
-     and new.category = 'Calibration' and cardinality(new.machine_ids) > 0 then
+  -- when the ticket becomes Done, and also when a Done ticket gets machines added or its work date changed
+  if new.status = 'done' and new.category = 'Calibration' and cardinality(new.machine_ids) > 0
+     and (tg_op = 'INSERT' or old.status is distinct from 'done'
+          or old.machine_ids is distinct from new.machine_ids or old.due is distinct from new.due
+          or old.category is distinct from new.category) then
     d := coalesce(new.due, (now() at time zone 'Asia/Jakarta')::date);
     update public.machines m
        set last_cal = d,

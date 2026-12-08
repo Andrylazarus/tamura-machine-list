@@ -506,7 +506,7 @@
     }
     toast((act ? "Activity" : "Task") + (state.editing ? " updated" : " added"));
     closeDrawer();
-    if (row.status === "done" && row.machine_ids && row.machine_ids.length) loadMachines();
+    if (row.status === "done" && row.machine_ids && row.machine_ids.length) { toast("Saved · calibration dates of " + row.machine_ids.length + " machine(s) updated in the Machine List"); loadMachines(); }
     reload();
   });
   $("noteBtn").addEventListener("click", async () => {
