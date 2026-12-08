@@ -17,10 +17,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../styles.css?v=20261202c">
-<link rel="stylesheet" href="home.css?v=20261202a">
+<link rel="stylesheet" href="home.css?v=20261208a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.1/dist/umd/supabase.js"></script>
 <script>if (!window.supabase || !window.supabase.createClient) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>');</script>
-<script src="../js/config.js?v=20261202e"></script>
+<script src="../js/config.js?v=20261208a"></script>
 </head>
 <body>
 
@@ -84,6 +84,12 @@
       </div>
     </section>
 
+    <form class="hsearch" action="../search/" method="get" role="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="search" name="q" placeholder="Search serial number, customer, TSK-012, problem…" aria-label="Search everything" enterkeyhint="search">
+    </form>
+
+    <div id="pushCard" hidden></div>
     <div id="banner" class="banner" hidden></div>
     <div id="pendingBar" class="banner info" hidden><span id="pendingText"></span><a class="btn" href="../">Review on Machine List</a></div>
 
@@ -137,6 +143,7 @@
   </div>
 </div>
 
-<script src="home.js?v=20261202a"></script>
+<script src="../js/push.js?v=20261208a"></script>
+<script src="home.js?v=20261208a"></script>
 </body>
 </html>

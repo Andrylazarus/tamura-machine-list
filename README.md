@@ -191,3 +191,9 @@ It reads every table and emails three files: `tamura-backup-<date>.json.gz` (eve
 - Run it any time: **Actions → Weekly backup → Run workflow**.
 - It uses the same `SUPABASE_SERVICE_ROLE_KEY`, `SMTP_USER` and `SMTP_PASS` secrets as the daily task email.
 
+
+## Search, automatic calibration tickets, 5 pm reminder
+
+- **Search** (`search/`): one box over tickets, ticket updates, daily report, machines and stock. Button in the header of every page, and a search box on Home. Nothing to set up.
+- **Automatic calibration tickets**: run `supabase/calibration-auto.sql` once. Every day at 06:00 WIB a Calibration ticket is created for each machine whose *Next calibration* is within 30 days (or up to 60 days overdue) and that has no ticket for this round yet. The admins get the "new ticket" email.
+- **5 pm reminder (phone notification)**: run `supabase/push.sql` once and add the GitHub secret `VAPID_PRIVATE_KEY`. Everyone turns it on with *Reminder at 5 pm → Turn on* on Home (iPhone: install the app to the home screen first). Test it with Actions → *Push reminder* → Run workflow → `test_email`.

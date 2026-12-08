@@ -64,6 +64,7 @@
       setOwner(role === "admin");
       if (role !== "admin" && window.APP_IS_OWNER) window.APP_IS_OWNER(user.email).then(setOwner);
       show("viewApp"); load();
+      if (window.TPush) window.TPush.init(sb, $("pushCard"));
     });
   }
   show("viewLogin");

@@ -442,6 +442,7 @@
   });
   document.addEventListener("click", function (e) { var m = $("colMenu"); if (m.open && !m.contains(e.target)) m.open = false; });
   var qt; $("q").addEventListener("input", function () { var v = this.value; clearTimeout(qt); qt = setTimeout(function () { state.q = v; render(); }, 120); });
+  (function () { var uq = new URLSearchParams(location.search).get("q"); if (uq) { state.q = uq; $("q").value = uq; } })();   // link from Search
   document.querySelector("#grid thead").addEventListener("click", function (e) { var h = e.target.closest("th[data-sort]"); if (!h) return; if (state.sort === h.dataset.sort) state.dir *= -1; else { state.sort = h.dataset.sort; state.dir = 1; } render(); });
   function rowAction(e) {
     var gr = e.target.closest("tr.grp");

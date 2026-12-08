@@ -101,3 +101,20 @@ a.r.pri-high { border-left-color: var(--bad); } a.r.pri-medium { border-left-col
   .tile > span:last-child { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .skel { animation: none; } .kpi:hover { transform: none; } }
+
+/* Search box under the greeting (opens the Search page) */
+.hsearch { display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; box-shadow: var(--shadow-1); }
+.hsearch:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(31,86,201,.15); }
+.hsearch svg { width: 19px; height: 19px; color: var(--muted); flex: none; }
+.hsearch input { flex: 1; min-width: 0; border: 0 !important; outline: 0; box-shadow: none !important; border-radius: 0; height: auto; background: transparent !important; font: inherit; font-size: 15px; padding: 13px 0; color: var(--fg); }
+
+/* "Reminder at 5 pm" card (js/push.js) */
+.pushcard { display: flex; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow-1); }
+.pushcard .pc-i { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: rgba(224,138,0,.12); color: #b86e00; flex: none; }
+.pushcard .pc-i svg { width: 21px; height: 21px; }
+.pushcard.on .pc-i { background: rgba(21,128,61,.12); color: #15803d; }
+.pushcard .pc-t { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.pushcard .pc-t b { color: var(--fg); font-size: 14.5px; }
+.pushcard .pc-t em { font-style: normal; color: var(--bad); font-weight: 500; }
+.pushcard .btn { flex: none; }
+@media (max-width: 560px) { .pushcard { flex-wrap: wrap; } .pushcard .btn { width: 100%; justify-content: center; } }

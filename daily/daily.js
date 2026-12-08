@@ -283,6 +283,12 @@
 
   try { var pv = JSON.parse(localStorage.getItem("tml.daily") || "null"); if (pv) { if (pv.group != null) state.group = pv.group; if (pv.range && pv.range !== "custom") state.range = pv.range; } } catch (e) {}
   function savePrefs() { try { localStorage.setItem("tml.daily", JSON.stringify({ group: state.group, range: state.range, view: state.view })); } catch (e) {} }
+  // Link from Search: ?date=YYYY-MM-DD shows that day, ?q= fills the search box
+  (function () {
+    var u = new URLSearchParams(location.search), dt = u.get("date"), uq = u.get("q");
+    if (dt && /^\d{4}-\d{2}-\d{2}$/.test(dt)) { state.range = "custom"; state.from = state.to = dt; $("customRange").hidden = false; $("fFrom").value = $("fTo").value = dt; }
+    if (uq) { state.q = uq; $("q").value = uq; }
+  })();
   $("fGroup").value = state.group; $("fRange").value = state.range;
 
   // ---------- render ----------

@@ -1,0 +1,36 @@
+name: Push reminder
+
+# 5 pm phone notification. Supabase starts this job Monday–Saturday at 17:00 WIB (see supabase/push.sql).
+# Run it by hand with "test_email" to send a test notification to one person.
+on:
+  workflow_dispatch:
+    inputs:
+      test_email:
+        description: "Send a test notification only to this account email (leave empty for the normal reminder)"
+        type: string
+        default: ""
+      dry_run:
+        description: "Only show who would get what, send nothing"
+        type: boolean
+        default: false
+
+concurrency:
+  group: push-reminder
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save --no-audit --no-fund web-push@3.6.7
+      - run: node scripts/push-reminder.mjs
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          TEST_EMAIL: ${{ inputs.test_email }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
