@@ -192,7 +192,8 @@ It reads every table and emails three files: `tamura-backup-<date>.json.gz` (eve
 - It uses the same `SUPABASE_SERVICE_ROLE_KEY`, `SMTP_USER` and `SMTP_PASS` secrets as the daily task email.
 
 
-## Search, 5 pm reminder
+## Search, calibration tickets ↔ Machine List, 5 pm reminder
 
 - **Search** (`search/`): one box over tickets, ticket updates, daily report, machines and stock. Button in the header of every page, and a search box on Home. Nothing to set up.
+- **Calibration ticket ↔ Machine List**: run `supabase/task-machines.sql` once. A Calibration ticket then lets you tick the machines of the visit (customer → line / serial). When the ticket moves to Done, those machines get *Last calibration* = work date and *Next calibration* = work date + their usual interval (12 months if unknown).
 - **5 pm reminder (phone notification)**: run `supabase/push.sql` once and add the GitHub secret `VAPID_PRIVATE_KEY`. Everyone turns it on with *Reminder at 5 pm → Turn on* on Home (iPhone: install the app to the home screen first). Test it with Actions → *Push reminder* → Run workflow → `test_email`.

@@ -26,7 +26,7 @@
     return el;
   }
 
-  const state = { sec: "tasks", ccReady: false, photosReady: false, filesReady: false, showDeadlines: false, lane: "todo", tasks: [], notes: {}, members: [], view: "board", quick: "", q: "", who: "", cat: "", pri: "", me: null, role: null, editing: null };
+  const state = { sec: "tasks", machReady: false, machines: [], ccReady: false, photosReady: false, filesReady: false, showDeadlines: false, lane: "todo", tasks: [], notes: {}, members: [], view: "board", quick: "", q: "", who: "", cat: "", pri: "", me: null, role: null, editing: null };
   let sb = null, channel = null;
 
   for (const s of STATUSES) $("fStatus").append(h("option", { value: s.id, text: s.label }));
@@ -366,6 +366,7 @@
     else $("fAssignee").value = t ? "" : (state.me || "");
     $("fAssigneeLabel").value = t ? t.assignee_label : "";
     if ($("ccPick")) { $("ccWrap").hidden = !state.ccReady || (t ? isAct(t) : PAGE === "schedule"); drawCcPick(t && Array.isArray(t.cc_emails) ? t.cc_emails : []); }
+    machSel = new Set(t && Array.isArray(t.machine_ids) ? t.machine_ids : []); $("machFilter").value = ""; syncMachines();
     resetNotePhotos();
     formFiles = t ? fileList(t.files).slice() : []; formNew = []; formRemoved = [];
     if ($("filesWrap")) { $("filesWrap").hidden = true; drawFormFiles(); }   // service report is uploaded from the task view, not the edit form
@@ -409,7 +410,8 @@
         isAct(t) ? null : prop("Created", h("span", { text: fmtTime(t.created_at) + (personName(t.created_by) ? " by " + personName(t.created_by) : "") })),
         prop("Customer", t.customer || "–"),
         prop("Category", t.category || "–"),
-        ccList.length ? prop("CC", ccList.join(", ")) : null),
+        ccList.length ? prop("CC", ccList.join(", ")) : null,
+        machView(t)),
       isAct(t) ? null : h("div", { class: "v-sec" }, h("div", { class: "v-label", text: "Move to" })),
       isAct(t) ? null : h("div", { class: "v-status", role: "group", "aria-label": "Move to status" },
         STATUSES.map(s => h("button", { type: "button", "aria-pressed": String(t.status === s.id), style: "--c:" + s.color,
@@ -473,7 +475,8 @@
     const row = {
       kind: drawerKind, start_time: act ? ($("fStart").value || null) : null, end_time: act ? ($("fEnd").value || null) : null,
       title, details: $("fDesc").value.trim(), status: act ? (current() ? current().status : "todo") : $("fStatus").value, priority: (current() && current().priority) || "medium",   // priority is no longer shown or edited
-      due: $("fDue").value || null,   // activities: date; tasks: work date category: $("fCategory").value, customer: $("fCustomer").value.trim(),
+      due: $("fDue").value || null,   // activities: date; tasks: work date
+      category: $("fCategory").value, customer: $("fCustomer").value.trim(),
       assignee: a && a !== OTHER ? a : null, assignee_label: a === OTHER ? $("fAssigneeLabel").value.trim() : ""
     };
     if (state.ccReady && $("ccPick") && !act) {
@@ -481,6 +484,7 @@
       row.cc_emails = [...ccSelected].filter(e => allowed.has(e));
       if (row.cc_emails.length > 10) return toast("Up to 10 CC per task.");
     }
+    if (state.machReady && !act) row.machine_ids = row.category === "Calibration" ? [...machSel].slice(0, 50) : [];
     $("saveBtn").disabled = true;
     let uploaded = [];
     if (state.filesReady && $("filesWrap") && !$("filesWrap").hidden && !act) {
@@ -502,6 +506,7 @@
     }
     toast((act ? "Activity" : "Task") + (state.editing ? " updated" : " added"));
     closeDrawer();
+    if (row.status === "done" && row.machine_ids && row.machine_ids.length) loadMachines();
     reload();
   });
   $("noteBtn").addEventListener("click", async () => {
@@ -765,7 +770,9 @@
     t.status = status; render();
     const r = await sb.from("tasks").update({ status }).eq("id", id);
     if (r.error) { fail("Couldn't move the task", r.error); return reload(); }
-    toast("Moved to " + STATUSES.find(s => s.id === status).label);
+    const calDone = status === "done" && state.machReady && t.category === "Calibration" && Array.isArray(t.machine_ids) && t.machine_ids.length;
+    toast(calDone ? "Done · calibration dates of " + t.machine_ids.length + " machine(s) updated in the Machine List" : "Moved to " + STATUSES.find(s => s.id === status).label);
+    if (calDone) { await loadMachines(); const ct = current(); if (ct && ct.id === id) renderView(ct); }
   }
   $("delBtn").addEventListener("click", () => { $("confirmDel").hidden = false; });
   $("delNo").addEventListener("click", () => { $("confirmDel").hidden = true; });
@@ -818,6 +825,56 @@
     $("fDue").closest("label").hidden = !(act || cal);
   }
   $("fCategory").addEventListener("change", syncWorkDate);
+
+  // ---------- Machines of a calibration ticket (supabase/task-machines.sql) ----------
+  let machSel = new Set();
+  const machName = (m) => [m.brand, m.kind, m.model].filter(Boolean).join(" ") || "Machine";
+  const fmtD = (d) => (d ? new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–");
+  function syncMachines() {
+    const show = state.machReady && drawerKind !== "activity" && PAGE !== "schedule" && $("fCategory").value === "Calibration";
+    $("machWrap").hidden = !show;
+    if (show) drawMachPick();
+  }
+  function drawMachPick() {
+    const box = $("machPick"), cust = $("fCustomer").value.trim().toLowerCase(), f = $("machFilter").value.trim().toLowerCase();
+    const all = state.machines;
+    let list = cust ? all.filter(m => (m.customer || "").toLowerCase() === cust) : [];
+    if (cust && !list.length) list = all.filter(m => (m.customer || "").toLowerCase().includes(cust) || cust.includes((m.customer || "").toLowerCase()));
+    for (const id of machSel) if (!list.some(m => m.id === id)) { const m = all.find(x => x.id === id); if (m) list.unshift(m); }
+    if (f) list = list.filter(m => machSel.has(m.id) || [m.line, m.serial, m.model, m.brand, m.kind].some(v => String(v || "").toLowerCase().includes(f)));
+    list = list.slice().sort((a, b) => String(a.line || "~").localeCompare(String(b.line || "~"), undefined, { numeric: true }) || machName(a).localeCompare(machName(b)));
+    $("machFilter").hidden = !cust;
+    if (!cust) return box.replaceChildren(h("p", { class: "hint mach-empty", text: "Fill in the customer first; its machines from the Machine List appear here." }));
+    if (!list.length) return box.replaceChildren(h("p", { class: "hint mach-empty", text: f ? "No machine matches the filter." : "No machines for this customer in the Machine List." }));
+    box.replaceChildren(...list.map(m => {
+      const n = m.next_cal ? dayDiff(m.next_cal) : null;
+      return h("button", { type: "button", class: "mach-opt", "aria-pressed": String(machSel.has(m.id)),
+        onclick: (e) => { const on = !machSel.has(m.id); on ? machSel.add(m.id) : machSel.delete(m.id); e.currentTarget.setAttribute("aria-pressed", String(on)); } },
+        h("span", { class: "mo-box", "aria-hidden": "true" }),
+        h("span", { class: "mo-t" },
+          h("b", { text: (m.line ? m.line + " · " : "") + machName(m) }),
+          h("span", { text: (m.serial ? "S/N " + m.serial + " · " : "") + (m.next_cal ? "Next calibration " + fmtD(m.next_cal) : "No calibration date") }),
+          n != null && n < 0 ? h("em", { text: "Overdue " + (-n) + "d" }) : null));
+    }));
+  }
+  function machView(t) {
+    const ids = Array.isArray(t.machine_ids) ? t.machine_ids : [];
+    if (!state.machReady || !ids.length) return null;
+    const ms = ids.map(id => state.machines.find(m => m.id === id)).filter(Boolean);
+    return h("div", { class: "v-prop wide" }, h("dt", { text: "Machines (" + ids.length + ")" }), h("dd", null,
+      h("ul", { class: "mach-list" }, ...ms.map(m => h("li", null,
+        h("a", { href: "../?q=" + encodeURIComponent(m.serial || m.customer), text: (m.line ? m.line + " · " : "") + machName(m) }),
+        h("span", { text: (m.serial ? " S/N " + m.serial : "") + " · Last " + fmtD(m.last_cal) + " · Next " + fmtD(m.next_cal) }))),
+        ms.length < ids.length ? h("li", { class: "muted", text: (ids.length - ms.length) + " machine(s) no longer in the Machine List" }) : null),
+      t.status !== "done" ? h("p", { class: "hint", text: "When this ticket is Done, these machines get last calibration = work date." }) : null));
+  }
+  async function loadMachines() {
+    const r = await sb.from("machines").select("id,customer,brand,kind,model,line,serial,last_cal,next_cal,status").order("customer").range(0, 4999);
+    if (!r.error) state.machines = r.data || [];
+  }
+  $("fCategory").addEventListener("change", syncMachines);
+  $("fCustomer").addEventListener("input", () => { if (!$("machWrap").hidden || $("fCategory").value === "Calibration") syncMachines(); });
+  $("machFilter").addEventListener("input", drawMachPick);
   function renderCardList(list) {
     list = sortList(list);
     if (!list.length) return h("div", { class: "empty-lane", text: state.sec === "calibration" ? "No calibration tasks match." : "No tasks match these filters." });
@@ -882,6 +939,7 @@
     const [pc, pp2, pf, pnf] = await Promise.all([sb.from("tasks").select("cc_emails").limit(1), sb.from("task_notes").select("photos").limit(1),
       sb.from("tasks").select("files").limit(1), sb.from("task_notes").select("files").limit(1)]);
     state.ccReady = !pc.error; state.photosReady = !pp2.error;
+    if (PAGE !== "schedule") { const pm = await sb.from("tasks").select("machine_ids").limit(1); state.machReady = !pm.error; if (state.machReady) await loadMachines(); }
     state.filesReady = !pf.error && !pnf.error && !!window.TFiles;
     if ($("noteFileBtn")) $("noteFileBtn").hidden = !state.filesReady;
     if ($("notePhotoBtn")) $("notePhotoBtn").hidden = !state.photosReady;

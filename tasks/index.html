@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="board.css?v=20261202q">
+<link rel="stylesheet" href="board.css?v=20261208a">
 </head>
 <body data-page="tasks">
 <div class="gate" id="gate">
@@ -153,6 +153,10 @@
       <input class="field" id="fCustomer" maxlength="120" list="customerList" placeholder="Required, e.g. PT Polytron" required>
     </label>
     <datalist id="customerList"></datalist>
+    <div class="f" id="machWrap" hidden>Machines <span class="hint">(tick the machines of this calibration; when the ticket is Done, their calibration dates in the Machine List follow the work date)</span>
+      <input class="field" id="machFilter" type="search" placeholder="Filter by line, serial or model…" aria-label="Filter machines">
+      <div class="mach-pick" id="machPick" role="group" aria-label="Machines"></div>
+    </div>
     <div class="f" id="ccWrap" hidden>CC <span class="hint">(optional, tap to select; they get every update by email)</span>
       <div class="cc-pick" id="ccPick" role="group" aria-label="CC"></div>
     </div>
@@ -198,6 +202,6 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="../js/files.js?v=20261202a"></script>
-<script src="board.js?v=20261208c"></script>
+<script src="board.js?v=20261208d"></script>
 </body>
 </html>
