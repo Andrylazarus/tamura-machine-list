@@ -42,7 +42,8 @@ stable
 security definer
 set search_path = public
 as $$
-  select role from public.profiles where id = auth.uid();
+  -- sales accounts (supabase/sales.sql) have the same data rights as viewers
+  select case role when 'sales' then 'viewer' else role end from public.profiles where id = auth.uid();
 $$;
 
 -- ---------- Machines ----------

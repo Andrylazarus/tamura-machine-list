@@ -120,7 +120,8 @@
     $("today").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     return Promise.all([
       sb.rpc("trial_members"),
-      sb.from("product_trials").select("id,customer,product,status,next_action,remarks,customer_pic,owner,follow_up,monthly_qty,monthly_unit").order("follow_up", { ascending: true, nullsFirst: false })
+      sb.from("product_trials").select("id,customer,product,status,next_action,remarks,customer_pic,owner,follow_up,monthly_qty,monthly_unit").order("follow_up", { ascending: true, nullsFirst: false }),
+      sb.from("tasks").select("id,status,assignee,created_by,kind,due").neq("status", "done").range(0, 4999)
     ]).then(function (out) {
       (rows(out[0]) || []).forEach(function (m) { var nm = (m.name || "").trim(); state.people[m.id] = nm || displayName(m.email); });
       var first = (person(state.user.id) || "").split(" ")[0];
@@ -135,6 +136,9 @@
       var late = due.filter(function (r) { return dd(r.follow_up) < 0; }).length;
       $("sKpis").innerHTML = k(Object.keys(c.cust).length, "Customers", "", c.total + " trials") + k(c.good, "Trial good", "ok", c.po + " with PO closed") +
         k(c.pending, "Pending trial", "warn", "still to win") + k(c.ng, "Trial NG / lost", "bad", "&nbsp;") + k(due.length, "Follow-ups this week", late ? "bad" : "", late ? late + " late" : "&nbsp;");
+      var tk = (rows(out[2]) || []).filter(function (t) { return t.kind !== "activity" && (t.assignee === state.user.id || t.created_by === state.user.id); });
+      if (rows(out[2])) $("sKpis").insertAdjacentHTML("beforeend", '<a class="kpi" href="../tasks/"><span class="k">My open tickets</span><span class="v">' + tk.length + '</span><span class="h">' +
+        (tk.filter(function (t) { return t.due && dd(t.due) < 0; }).length ? tk.filter(function (t) { return t.due && dd(t.due) < 0; }).length + " past work date" : "assigned to or made by you") + "</span></a>");
       $("sFollow").innerHTML = due.length ? due.map(function (r) {
         var n = dd(r.follow_up), w = n < 0 ? ["late", (-n) + "d late"] : n === 0 ? ["today", "Today"] : n === 1 ? ["soon", "Tomorrow"] : ["soon", "In " + n + " days"];
         return '<a class="s-fu' + (r.owner === state.user.id ? " mine" : "") + '" href="../trials/?id=' + encodeURIComponent(r.id) + '"><span class="w ' + w[0] + '">' + w[1] + '</span><span class="t"><b>' + esc(r.customer) + " · " + esc(r.product) + "</b>" +

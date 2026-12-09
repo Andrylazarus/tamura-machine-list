@@ -17,11 +17,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../styles.css?v=20261208a">
-<link rel="stylesheet" href="trials.css?v=20261209b">
+<link rel="stylesheet" href="trials.css?v=20261209c">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.1/dist/umd/supabase.js"></script>
 <script>if (!window.supabase || !window.supabase.createClient) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>');</script>
-<script src="../js/config.js?v=20261209e"></script>
+<script src="../js/config.js?v=20261209g"></script>
 </head>
 <body>
 
@@ -87,24 +87,13 @@
 
     <div class="t-kpis" id="kpis"></div>
 
-    <section class="t-card t-need" id="needBox" hidden>
-      <header class="t-ch"><h2>Monthly need</h2><span class="t-cn">customer usage per month · PO closed vs. still to win</span></header>
-      <div class="t-needs" id="needList"></div>
-    </section>
-
-    <section class="t-card t-fu" id="fuBox" hidden>
-      <header class="t-ch"><h2>Follow-ups</h2><span class="t-cn" id="fuCount"></span></header>
-      <div id="fuList"></div>
-    </section>
-
     <div class="t-tools">
       <label class="t-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input type="search" id="tq" placeholder="Customer, product, PIC, remarks…" aria-label="Filter trials"></label>
-      <div class="t-chips" id="chips" role="group" aria-label="Show"></div>
+        <input type="search" id="tq" placeholder="Search customer, product, PIC…" aria-label="Filter trials"></label>
+      <span class="t-showing" id="showing"></span>
     </div>
 
-    <div class="t-card t-matrix" id="matrix"><div class="t-empty">Loading trials…</div></div>
-    <p class="t-legend" id="legend"></p>
+    <div id="list"><div class="t-card t-empty">Loading trials…</div></div>
   </div>
 </div>
 
@@ -118,28 +107,25 @@
         <label><span class="req">Product</span><input id="fProduct" list="prodList" maxlength="60" placeholder="RF, PL, Eco Cleaner…"></label>
         <datalist id="custList"></datalist><datalist id="prodList"></datalist>
       </div>
-      <div class="tr-sec">
-        <span class="tr-lbl">Status</span>
-        <div class="tr-status" id="fStatus" role="radiogroup" aria-label="Status"></div>
-      </div>
+      <div class="tr-track" id="fTrack" role="radiogroup" aria-label="Status"></div>
       <div class="tr-grid">
-        <label class="wide">Remarks / description<textarea id="fRemarks" rows="2" maxlength="2000" placeholder="What happened in the trial"></textarea></label>
         <label class="wide">Next action<textarea id="fNext" rows="2" maxlength="1000" placeholder="e.g. Schedule trial with Mr. Johan"></textarea></label>
         <label>Next follow-up
           <input type="date" id="fFollow">
           <span class="tr-quick" id="fQuick"><button type="button" data-d="1">Tomorrow</button><button type="button" data-d="7">+1 week</button><button type="button" data-d="14">+2 weeks</button><button type="button" data-d="0">Clear</button></span>
         </label>
-        <label>Follow-up by (Tamura)<select id="fOwner"><option value="">Nobody yet</option></select></label>
-        <label>Monthly need <span class="tr-mn"><input id="fMonthly" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 20"><input id="fUnit" list="unitList" maxlength="20" placeholder="pcs"><em>/ month</em></span></label>
-        <datalist id="unitList"><option value="pcs"><option value="L"><option value="kg"><option value="can"><option value="bottle"><option value="pail"><option value="drum"></datalist>
+        <label>Follow-up by<select id="fOwner"><option value="">Nobody yet</option></select></label>
         <label>Customer PIC<input id="fPic" maxlength="120" placeholder="Mr. Johan"></label>
+        <label>Monthly need <span class="tr-mn"><input id="fMonthly" type="number" min="0" step="any" inputmode="decimal" placeholder="20"><input id="fUnit" list="unitList" maxlength="20" placeholder="pcs"><em>/ month</em></span></label>
+        <datalist id="unitList"><option value="pcs"><option value="L"><option value="kg"><option value="can"><option value="bottle"><option value="pail"><option value="drum"></datalist>
         <label class="tr-po">PO quantity<input id="fQty" maxlength="60" placeholder="20 pcs"></label>
-        <label class="tr-reason">Reason (NG / lost)<input id="fReason" list="reasonList" maxlength="120"></label>
+        <label class="tr-reason">Why NG<input id="fReason" list="reasonList" maxlength="120"></label>
         <datalist id="reasonList"><option value="Price too high"><option value="Cleaning result not good enough"><option value="Cleaning method not suitable"><option value="Customer keeps current product"><option value="No response from customer"></datalist>
-        <label class="tr-check"><input type="checkbox" id="fPrice"> Price concern</label>
+        <label class="wide">Remarks<textarea id="fRemarks" rows="2" maxlength="2000" placeholder="Trial result, customer feedback…"></textarea></label>
+        <label class="tr-check wide"><input type="checkbox" id="fPrice"> Customer says the price is high</label>
       </div>
       <section class="tr-hist" id="trHist" hidden>
-        <h3>History</h3>
+        <h3>Track record</h3>
         <div class="tr-note"><textarea id="fNote" rows="2" maxlength="2000" placeholder="Add a note (visit, call, customer feedback)…"></textarea><button class="btn" type="button" id="btnNote">Add note</button></div>
         <ol id="histList"></ol>
       </section>
@@ -171,6 +157,6 @@
 <div id="report" class="rp" aria-hidden="true"></div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="trials.js?v=20261209c"></script>
+<script src="trials.js?v=20261209d"></script>
 </body>
 </html>

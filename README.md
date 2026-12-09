@@ -201,11 +201,11 @@ It reads every table and emails three files: `tamura-backup-<date>.json.gz` (eve
 ## Product trials (MIPOX trial & sales tracking)
 
 Run `supabase/trials.sql` once. It creates the trial tables and adds the trials of the 30 Nov 2026 report (only when the table is empty).
-The page `trials/` shows a customer × product matrix with status (pending → sample → running → good / NG → quotation → PO, or lost), next follow-up date, follow-up owner, customer PIC, monthly need (quantity + unit per month, totalled per product: PO closed vs. still to win), price concern and a history per trial.
+The page `trials/` lists each customer with one row per product and a 5-step status tracker (Introduced → Sample → Trial → Result good/NG → PO) showing the date each step was reached, plus next action, follow-up date and owner, customer PIC, monthly need, price concern and a track record per trial.
 Export Excel, or Report / PDF for the same layout as the monthly report. Follow-ups that are due also appear in the 5 pm phone reminder.
 
 ## Sales accounts
 
-Run `supabase/sales.sql` once (after `trials.sql`). The admin can then give an account the role **sales** under Machine List → Users.
-A sales account sees only Home (a product-trial summary: KPIs, follow-ups this week, monthly need) and Product trials; any other page sends it to Product trials,
-and the database keeps all other data closed for it. Its 5 pm reminder only lists its trial follow-ups.
+Run `supabase/sales.sql` once. The admin can then give an account the role **sales** under Machine List → Users.
+In the database a sales account has the same rights as a viewer (Machine List, Stock, Daily Report, Team Task, Product trials).
+On the website it gets its own Home (product trials first) and no Calibration report, Transport claim, Schedule or Attendance.

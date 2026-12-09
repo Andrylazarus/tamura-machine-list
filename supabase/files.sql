@@ -17,12 +17,12 @@ on conflict (id) do update set public = false, file_size_limit = 20971520;
 drop policy if exists "service files: approved read" on storage.objects;
 create policy "service files: approved read" on storage.objects
   for select to authenticated
-  using (bucket_id = 'service-files' and public.app_role() in ('admin', 'viewer'));
+  using (bucket_id = 'service-files' and public.app_role() in ('admin', 'viewer', 'sales'));
 
 drop policy if exists "service files: upload own folder" on storage.objects;
 create policy "service files: upload own folder" on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'service-files' and public.app_role() in ('admin', 'viewer')
+  with check (bucket_id = 'service-files' and public.app_role() in ('admin', 'viewer', 'sales')
               and (storage.foldername(name))[1] = auth.uid()::text);
 
 drop policy if exists "service files: delete own or admin" on storage.objects;

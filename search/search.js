@@ -43,8 +43,8 @@
     state.user = user;
     sb.from("profiles").select("role,email").eq("id", user.id).maybeSingle().then(function (res) {
       var role = res.data && res.data.role;
-      if (window.APP_FOR_SALES && window.APP_FOR_SALES(role)) return;   // sales: only Home and Product trials
-      if (role !== "admin" && role !== "viewer") { $("pendingEmail").textContent = user.email || ""; show("viewPending"); return; }
+      if (window.APP_FOR_SALES && window.APP_FOR_SALES(role)) return;   // sales: no calibration report, transport, schedule, attendance
+      if (role !== "admin" && role !== "viewer" && role !== "sales") { $("pendingEmail").textContent = user.email || ""; show("viewPending"); return; }
       $("userEmail").textContent = user.email || "";
       $("userRole").textContent = role; $("userRole").className = "role " + role;
       var setOwner = function (ok) { document.querySelectorAll("[data-owner]").forEach(function (a) { a.hidden = !ok; }); };

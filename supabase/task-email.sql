@@ -33,12 +33,12 @@ on conflict (id) do update set public = true, file_size_limit = 3145728, allowed
 drop policy if exists "task photos: approved read" on storage.objects;
 create policy "task photos: approved read" on storage.objects
   for select to authenticated
-  using (bucket_id = 'task-photos' and public.app_role() in ('admin', 'viewer'));
+  using (bucket_id = 'task-photos' and public.app_role() in ('admin', 'viewer', 'sales'));
 
 drop policy if exists "task photos: upload own folder" on storage.objects;
 create policy "task photos: upload own folder" on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'task-photos' and public.app_role() in ('admin', 'viewer')
+  with check (bucket_id = 'task-photos' and public.app_role() in ('admin', 'viewer', 'sales')
               and (storage.foldername(name))[1] = auth.uid()::text);
 
 drop policy if exists "task photos: delete own or admin" on storage.objects;

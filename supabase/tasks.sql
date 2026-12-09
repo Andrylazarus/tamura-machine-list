@@ -63,8 +63,8 @@ security definer
 set search_path = public
 as $$
   select p.id, p.email from public.profiles p
-  where p.role in ('admin', 'viewer')
-    and public.app_role() in ('admin', 'viewer')
+  where p.role in ('admin', 'viewer', 'sales')
+    and public.app_role() in ('admin', 'viewer', 'sales')
   order by p.email;
 $$;
 revoke all on function public.team_members() from public, anon;
@@ -76,32 +76,32 @@ alter table public.task_notes enable row level security;
 
 drop policy if exists "tasks: approved read" on public.tasks;
 create policy "tasks: approved read" on public.tasks
-  for select to authenticated using (public.app_role() in ('admin', 'viewer'));
+  for select to authenticated using (public.app_role() in ('admin', 'viewer', 'sales'));
 
 drop policy if exists "tasks: approved insert" on public.tasks;
 create policy "tasks: approved insert" on public.tasks
   for insert to authenticated
-  with check (public.app_role() in ('admin', 'viewer') and created_by = auth.uid());
+  with check (public.app_role() in ('admin', 'viewer', 'sales') and created_by = auth.uid());
 
 drop policy if exists "tasks: approved update" on public.tasks;
 create policy "tasks: approved update" on public.tasks
   for update to authenticated
-  using (public.app_role() in ('admin', 'viewer'))
-  with check (public.app_role() in ('admin', 'viewer'));
+  using (public.app_role() in ('admin', 'viewer', 'sales'))
+  with check (public.app_role() in ('admin', 'viewer', 'sales'));
 
 drop policy if exists "tasks: creator or admin delete" on public.tasks;
 create policy "tasks: creator or admin delete" on public.tasks
   for delete to authenticated
-  using (public.app_role() = 'admin' or (public.app_role() = 'viewer' and created_by = auth.uid()));
+  using (public.app_role() = 'admin' or (public.app_role() in ('viewer', 'sales') and created_by = auth.uid()));
 
 drop policy if exists "task notes: approved read" on public.task_notes;
 create policy "task notes: approved read" on public.task_notes
-  for select to authenticated using (public.app_role() in ('admin', 'viewer'));
+  for select to authenticated using (public.app_role() in ('admin', 'viewer', 'sales'));
 
 drop policy if exists "task notes: post as yourself" on public.task_notes;
 create policy "task notes: post as yourself" on public.task_notes
   for insert to authenticated
-  with check (public.app_role() in ('admin', 'viewer') and created_by = auth.uid());
+  with check (public.app_role() in ('admin', 'viewer', 'sales') and created_by = auth.uid());
 
 drop policy if exists "task notes: author or admin delete" on public.task_notes;
 create policy "task notes: author or admin delete" on public.task_notes

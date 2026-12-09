@@ -32,7 +32,7 @@
   var TODAY = new Date(); TODAY.setHours(0, 0, 0, 0);
   function isAdmin() { return state.role === "admin"; }
   // Other approved accounts may add machines and edit the ones they added (needs supabase/permissions.sql)
-  function canAdd() { return isAdmin() || (state.role === "viewer" && state.hasCreator); }
+  function canAdd() { return isAdmin() || ((state.role === "viewer" || state.role === "sales") && state.hasCreator); }
   function canEditMachine(m) { return isAdmin() || (!!m && state.hasCreator && !!state.user && m.createdBy === state.user.id); }
 
   // ---------- views ----------
@@ -108,7 +108,7 @@
     }
     sb.from("profiles").select("role,email").eq("id", user.id).maybeSingle().then(function (res) {
       var role = res.data && res.data.role;
-      if (window.APP_FOR_SALES && window.APP_FOR_SALES(role)) return;   // sales: only Home and Product trials
+      if (window.APP_FOR_SALES && window.APP_FOR_SALES(role)) return;   // sales: no calibration report, transport, schedule, attendance
       if (!role || role === "pending") {
         $("pendingEmail").textContent = user.email || ""; show("viewPending"); return;
       }

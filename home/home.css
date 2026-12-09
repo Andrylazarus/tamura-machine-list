@@ -135,3 +135,7 @@ body.role-sales .svc-only, body.role-sales #pendingBar { display: none !importan
 .s-nd small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
 .s-empty { color: var(--muted); font-size: 13.5px; margin: 0; }
 .s-tile { margin-top: 18px; }
+@media (min-width: 1101px) { .s-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.s-tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 18px; }
+.s-tiles .tile span { font-size: 12px; }
+@media (max-width: 720px) { .s-tiles { grid-template-columns: minmax(0, 1fr); } }

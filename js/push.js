@@ -17,7 +17,7 @@
 
   function init(sb, el, opt) {
     if (!el || !KEY) return;
-    var DESC = opt && opt.sales ? "One notification at 17:00 (Mon–Sat) with your product trial follow-ups due today, tomorrow or already late."
+    var DESC = opt && opt.sales ? "One notification at 17:00 (Mon–Sat): today's Daily Report if still empty, your product trial follow-ups and your tickets due tomorrow or late."
       : "One notification at 17:00 (Mon–Sat): today's Daily Report if still empty, and your tickets with work date tomorrow or already late.";
     function paint(mode, note) {
       el.hidden = false;

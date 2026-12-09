@@ -1,23 +1,25 @@
 /* Tamura Service Portal — Product trials (MIPOX trial & sales tracking, supabase/trials.sql).
-   A matrix of customers × products with status, follow-up dates, history, Excel export and a printable report. */
+   Customers with one row per product: a 5-step status tracker (Introduced → Sample → Trial → Result → PO), next action,
+   follow-up date, track record, Excel export and a printable report. */
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var cfg = window.APP_CONFIG || {};
   var state = { user: null, role: "", people: {}, team: [], rows: [], log: [], filter: "all", q: "", editing: null, status: "pending" };
 
-  // Status flow and how each one counts in the report
+  // Status track: 5 steps. "quotation" and "lost" are older statuses: shown as Trial good / Trial NG.
   var STATUS = [
-    { id: "pending",   label: "Pending",       group: "pending" },
-    { id: "sample",    label: "Sample sent",   group: "pending" },
-    { id: "running",   label: "Trial running", group: "pending" },
-    { id: "good",      label: "Trial good",    group: "good" },
-    { id: "ng",        label: "Trial NG",      group: "ng" },
-    { id: "quotation", label: "Quotation",     group: "good" },
-    { id: "po",        label: "PO closed",     group: "good" },
-    { id: "lost",      label: "Lost",          group: "ng" }
+    { id: "pending",   label: "Introduced",    group: "pending", step: 0 },
+    { id: "sample",    label: "Sample sent",   group: "pending", step: 1 },
+    { id: "running",   label: "Trial running", group: "pending", step: 2 },
+    { id: "good",      label: "Trial good",    group: "good",    step: 3 },
+    { id: "ng",        label: "Trial NG",      group: "ng",      step: 3 },
+    { id: "quotation", label: "Trial good",    group: "good",    step: 3, old: true },
+    { id: "po",        label: "PO closed",     group: "good",    step: 4 },
+    { id: "lost",      label: "Trial NG",      group: "ng",      step: 3, old: true }
   ];
   var ST = {}; STATUS.forEach(function (s) { ST[s.id] = s; });
+  var STEPS = ["Introduced", "Sample", "Trial", "Result", "PO"];
   var REPORT_LABEL = { pending: "Pending Trial", good: "Trial Good", ng: "Trial NG" };
   var PRODUCT_ORDER = ["RF", "PL", "Eco Cleaner"];
 
@@ -109,11 +111,12 @@
   function load() {
     return sb.from("product_trials").select("*").order("customer").then(function (res) {
       if (res.error) {
-        $("matrix").innerHTML = '<div class="t-empty"><b>Product trials are not set up yet.</b>Run <code>supabase/trials.sql</code> in Supabase → SQL Editor, then reload this page.</div>';
+        $("list").innerHTML = '<div class="t-empty"><b>Product trials are not set up yet.</b>Run <code>supabase/trials.sql</code> in Supabase → SQL Editor, then reload this page.</div>';
         $("tAsOf").textContent = ""; return;
       }
       state.rows = res.data || [];
       render();
+      loadSteps();
       // Link from Home: ?id=<trial> opens that trial once
       var want = new URLSearchParams(location.search).get("id");
       if (want && !load._opened) { load._opened = true; var w = state.rows.find(function (x) { return x.id === want; }); if (w) openTrial(w); }
@@ -121,133 +124,123 @@
     });
   }
 
+  // Date each trial reached each step (from the history: status changes and "trial added")
+  function loadSteps() {
+    sb.from("product_trial_log").select("trial_id,kind,new_status,created_at").in("kind", ["status", "created"]).order("created_at").range(0, 9999).then(function (res) {
+      var m = {};
+      ((res && res.data) || []).forEach(function (l) {
+        var st = ST[l.new_status]; if (!st) return;
+        var t = m[l.trial_id] = m[l.trial_id] || {};
+        if (!t[st.step]) t[st.step] = l.created_at;
+      });
+      state.steps = m; render();
+    });
+  }
+
   // ---------- page ----------
-  var FILTERS = [
-    { id: "all", label: "All" },
-    { id: "pending", label: "Pending", test: function (r) { return ST[r.status].group === "pending"; } },
-    { id: "good", label: "Trial good, no PO yet", test: function (r) { return r.status === "good" || r.status === "quotation"; } },
-    { id: "po", label: "PO closed", test: function (r) { return r.status === "po"; } },
-    { id: "ng", label: "NG / lost", test: function (r) { return ST[r.status].group === "ng"; } },
-    { id: "price", label: "Price concern", test: function (r) { return r.price_concern; } },
-    { id: "due", label: "Follow-up due", test: function (r) { var n = days(r.follow_up); return n != null && n <= 0; } },
-    { id: "mine", label: "Mine", test: function (r) { return state.user && r.owner === state.user.id; } }
-  ];
+  var FILTERS = {
+    all:     { label: "All trials" },
+    run:     { label: "In progress", test: function (r) { return ST[r.status].group === "pending"; } },
+    good:    { label: "Trial good, no PO yet", test: function (r) { return r.status === "good" || r.status === "quotation"; } },
+    po:      { label: "PO closed", test: function (r) { return r.status === "po"; } },
+    ng:      { label: "Trial NG", test: function (r) { return ST[r.status].group === "ng"; } },
+    due:     { label: "Follow-up due", test: function (r) { var n = days(r.follow_up); return n != null && n <= 0 && ST[r.status].group !== "ng"; } }
+  };
   function matches(r) {
-    var f = FILTERS.find(function (x) { return x.id === state.filter; });
+    var f = FILTERS[state.filter];
     if (f && f.test && !f.test(r)) return false;
-    if (state.q && !(window.APP_MATCH ? window.APP_MATCH([r.customer, r.product, r.customer_pic, r.remarks, r.next_action, person(r.owner), ST[r.status].label, r.reason].join(" · "), state.q)
+    if (state.q && !(window.APP_MATCH ? window.APP_MATCH([r.customer, r.product, r.customer_pic, r.remarks, r.next_action, person(r.owner), ST[r.status].label].join(" · "), state.q)
                                        : [r.customer, r.product, r.remarks].join(" ").toLowerCase().indexOf(state.q.toLowerCase()) >= 0)) return false;
     return true;
   }
   function counts(rows) {
-    var c = { customers: customersOf(rows).length, total: rows.length, pending: 0, good: 0, ng: 0, po: 0, late: 0 };
-    rows.forEach(function (r) { c[ST[r.status].group]++; if (r.status === "po") c.po++; var n = days(r.follow_up); if (n != null && n < 0 && ST[r.status].group !== "ng") c.late++; });
+    var c = { customers: customersOf(rows).length, total: rows.length, pending: 0, good: 0, ng: 0, po: 0, due: 0 };
+    rows.forEach(function (r) { c[ST[r.status].group]++; if (r.status === "po") c.po++; if (FILTERS.due.test(r)) c.due++; });
     return c;
   }
 
+  // The 5-step tracker: done steps filled, current step marked, NG in red
+  function tracker(r, big) {
+    var st = ST[r.status], cur = st.step, ng = st.group === "ng", dates = (state.steps && state.steps[r.id]) || {};
+    return '<ol class="trk' + (big ? " big" : "") + (ng ? " is-ng" : "") + '">' + STEPS.map(function (name, i) {
+      var cls = i < cur ? "done" : i === cur ? "now" : "todo";
+      var label = i === 3 && cur >= 3 ? (ng ? "NG" : "Good") : name;
+      var d = dates[i] ? fmtShort(dates[i]) : "";
+      return '<li class="' + cls + (i === 3 && ng && cur === 3 ? " ng" : "") + '"><span class="dot"></span><span class="lb">' + esc(label) + "</span>" + (big || d ? '<span class="dt">' + esc(d) + "</span>" : "") + "</li>";
+    }).join("") + "</ol>";
+  }
+  function fmtShort(s) { return new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); }
+
   function render() {
     var rows = state.rows, c = counts(rows);
-    $("tAsOf").textContent = "Status as of " + fmtDate(TODAY, true) + (rows.length ? " · last change " + fmtDate(rows.reduce(function (a, r) { return r.updated_at > a ? r.updated_at : a; }, "").slice(0, 10)) : "");
-    var k = function (n, label, cls, f) { return '<button class="t-kpi ' + cls + '" type="button" data-f="' + f + '"><b>' + n + "</b><span>" + label + "</span></button>"; };
-    $("kpis").innerHTML = k(c.customers, "Customers", "blue", "all") + k(c.total, "Total trials", "blue", "all") + k(c.good, "Trial good", "green", "good") +
-      k(c.po, "PO closed", "green2", "po") + k(c.ng, "Trial NG / lost", "red", "ng") + k(c.pending, "Pending trial", "amber", "pending");
-
-    $("chips").innerHTML = FILTERS.map(function (f) {
-      var n = f.test ? rows.filter(f.test).length : rows.length;
-      return '<button class="t-chip" type="button" data-f="' + f.id + '" aria-pressed="' + (state.filter === f.id) + '">' + esc(f.label) + " <b>" + n + "</b></button>";
+    $("tAsOf").textContent = c.customers + " customers · " + c.total + " trials · status as of " + fmtDate(TODAY, true);
+    var k = function (f, n, label, cls) { return '<button class="t-kpi ' + cls + '" type="button" data-f="' + f + '" aria-pressed="' + (state.filter === f) + '"><b>' + n + "</b><span>" + label + "</span></button>"; };
+    $("kpis").innerHTML = k("run", c.pending, "In progress", "amber") + k("good", c.good - c.po, "Trial good, no PO yet", "green") + k("po", c.po, "PO closed", "green2") +
+      k("ng", c.ng, "Trial NG", "red") + k("due", c.due, "Follow-up due", c.due ? "red" : "blue");
+    var shown = rows.filter(matches);
+    $("showing").innerHTML = state.filter !== "all" || state.q ? esc(shown.length + " of " + rows.length + " · " + FILTERS[state.filter].label) + ' <button class="linkbtn" type="button" data-f="all">Show all</button>' : "";
+    if (!rows.length) { $("list").innerHTML = '<div class="t-card t-empty"><b>No trials yet.</b>Add the first one with “+ Add trial”.</div>'; return; }
+    if (!shown.length) { $("list").innerHTML = '<div class="t-card t-empty">No trial matches.</div>'; return; }
+    var prods = productsOf(rows);
+    $("list").innerHTML = customersOf(rows).filter(function (cu) { return shown.some(function (r) { return r.customer === cu; }); }).map(function (cu) {
+      var mine = shown.filter(function (r) { return r.customer === cu; }).sort(function (a, b) { return prods.indexOf(a.product) - prods.indexOf(b.product); });
+      var missing = state.filter === "all" && !state.q ? prods.filter(function (p) { return !rows.some(function (r) { return r.customer === cu && r.product === p; }); }) : [];
+      return '<section class="t-card t-cust"><header class="t-ch"><h2>' + esc(cu) + "</h2>" +
+        missing.map(function (p) { return '<button class="t-addp" type="button" data-new="' + esc(cu) + "|" + esc(p) + '">+ ' + esc(p) + "</button>"; }).join("") + "</header>" +
+        mine.map(function (r) {
+          var w = when(r.follow_up), g = ST[r.status].group;
+          return '<button class="t-tr" type="button" data-id="' + esc(r.id) + '"><span class="t-prod">' + esc(r.product) +
+            (r.price_concern ? '<span class="t-tag" title="Customer says the price is high">Price</span>' : "") + "</span>" + tracker(r) +
+            '<span class="t-next"><span class="t-na">' + esc(r.next_action || r.remarks || "") + "</span>" +
+            '<span class="t-meta">' + [w && g !== "ng" ? '<span class="t-when ' + w.cls + '">Follow-up ' + esc(/^\d/.test(w.text) && w.text.indexOf("late") < 0 ? w.text : w.text.toLowerCase()) + "</span>" : "", r.po_qty && r.status === "po" ? "<span>PO " + esc(r.po_qty) + "</span>" : "",
+              need(r) ? "<span>" + esc(need(r)) + "</span>" : "", r.customer_pic ? "<span>" + esc(r.customer_pic) + "</span>" : "", r.owner ? "<span>by " + esc(person(r.owner)) + "</span>" : ""].filter(Boolean).join("") + "</span></span></button>";
+        }).join("") + "</section>";
     }).join("");
-
-    renderNeeds();
-    renderFollowUps();
-    renderMatrix();
-    $("legend").innerHTML = STATUS.map(function (s) { return '<span class="st st-' + s.id + '">' + esc(s.label) + "</span>"; }).join("") +
-      '<span class="lg-note">Report counts: Trial good = good + quotation + PO · NG = NG + lost · Pending = pending + sample + running</span>';
   }
 
-  // Sum of monthly need per product (per unit): PO closed = current business, open = still to win, NG/lost left out
-  function renderNeeds() {
+  // Monthly need per product, for the printed report
+  function needsHtml() {
     var with_ = state.rows.filter(function (r) { return r.monthly_qty != null && r.monthly_qty !== ""; });
-    $("needBox").hidden = !with_.length;
-    if (!with_.length) return;
+    if (!with_.length) return "";
     var sum = function (list) {
       var by = {}; list.forEach(function (r) { var u = r.monthly_unit || ""; by[u] = (by[u] || 0) + Number(r.monthly_qty); });
       var keys = Object.keys(by); return keys.length ? keys.map(function (u) { return num(by[u]) + (u ? " " + u : ""); }).join(" + ") : "–";
     };
-    $("needList").innerHTML = productsOf(state.rows).map(function (p) {
-      var mine = with_.filter(function (r) { return r.product === p; });
-      if (!mine.length) return "";
+    return productsOf(state.rows).map(function (p) {
+      var mine = with_.filter(function (r) { return r.product === p; }); if (!mine.length) return "";
       var po = mine.filter(function (r) { return r.status === "po"; }), open = mine.filter(function (r) { return r.status !== "po" && ST[r.status].group !== "ng"; });
-      return '<div class="t-nd"><b>' + esc(p) + '</b><span class="t-nd-po"><em>PO closed</em>' + esc(sum(po)) + '</span><span class="t-nd-op"><em>Still to win</em>' + esc(sum(open)) +
-        '</span><span class="t-nd-c">' + mine.length + " customer" + (mine.length > 1 ? "s" : "") + " with a monthly need</span></div>";
+      return '<div class="t-nd"><b>' + esc(p) + '</b><span class="t-nd-po"><em>PO closed</em>' + esc(sum(po)) + '</span><span class="t-nd-op"><em>Still to win</em>' + esc(sum(open)) + "</span></div>";
     }).join("");
-  }
-
-  function renderFollowUps() {
-    var list = state.rows.filter(function (r) { var n = days(r.follow_up); return n != null && n <= 7 && ST[r.status].group !== "ng"; })
-      .sort(function (a, b) { return a.follow_up.localeCompare(b.follow_up); });
-    $("fuBox").hidden = !list.length;
-    $("fuCount").textContent = list.length + " in the next 7 days" + (list.some(function (r) { return days(r.follow_up) < 0; }) ? " · some are late" : "");
-    $("fuList").innerHTML = list.map(function (r) {
-      var w = when(r.follow_up);
-      return '<button class="t-fi" type="button" data-id="' + esc(r.id) + '"><span class="t-when ' + w.cls + '">' + esc(w.text) + "</span>" +
-        '<span class="t-fm"><b>' + esc(r.customer) + " · " + esc(r.product) + '</b><span class="st st-' + r.status + '">' + esc(ST[r.status].label) + "</span>" +
-        '<span class="t-fn">' + esc(r.next_action || r.remarks || "Follow up") + "</span>" +
-        '<span class="t-fp">' + esc([r.customer_pic, r.owner ? "by " + person(r.owner) : ""].filter(Boolean).join(" · ")) + "</span></span></button>";
-    }).join("");
-  }
-
-  function renderMatrix() {
-    var rows = state.rows;
-    if (!rows.length) { $("matrix").innerHTML = '<div class="t-empty"><b>No trials yet.</b>Add the first one with “+ Add trial”.</div>'; return; }
-    var prods = productsOf(rows), custs = customersOf(rows), cols = "minmax(150px,1.1fr) repeat(" + prods.length + ",minmax(0,1fr))";
-    var shown = custs.filter(function (cu) { return rows.some(function (r) { return r.customer === cu && matches(r); }); });
-    var h = '<div class="t-row t-hrow" style="grid-template-columns:' + cols + '"><div>Customer</div>' + prods.map(function (p) { return "<div>" + esc(p) + "</div>"; }).join("") + "</div>";
-    h += shown.map(function (cu) {
-      var mine = rows.filter(function (r) { return r.customer === cu; });
-      var c = counts(mine);
-      return '<div class="t-row" style="grid-template-columns:' + cols + '"><div class="t-cu"><b>' + esc(cu) + "</b><span>" +
-        [c.po ? c.po + " PO" : "", c.good - c.po ? (c.good - c.po) + " good" : "", c.pending ? c.pending + " pending" : "", c.ng ? c.ng + " NG" : ""].filter(Boolean).join(" · ") + "</span></div>" +
-        prods.map(function (p) {
-          var r = mine.find(function (x) { return x.product === p; });
-          if (!r) return '<button class="t-cell t-add" type="button" data-new="' + esc(cu) + "|" + esc(p) + '"><span class="t-pl">' + esc(p) + "</span>+ Add</button>";
-          var w = when(r.follow_up), dim = !matches(r);
-          return '<button class="t-cell g-' + ST[r.status].group + (dim ? " dim" : "") + '" type="button" data-id="' + esc(r.id) + '">' +
-            '<span class="t-pl">' + esc(p) + "</span>" +
-            '<span class="t-top"><span class="st st-' + r.status + '">' + esc(ST[r.status].label) + "</span>" +
-            (r.price_concern ? '<span class="t-tag" title="Price concern">Price</span>' : "") + (r.po_qty && r.status === "po" ? '<span class="t-qty">' + esc(r.po_qty) + "</span>" : "") + "</span>" +
-            '<span class="t-rm">' + esc(r.next_action || r.remarks) + "</span>" +
-            (need(r) ? '<span class="t-need">' + esc(need(r)) + "</span>" : "") +
-            (w && ST[r.status].group !== "ng" ? '<span class="t-when ' + w.cls + '">Follow-up · ' + esc(w.text) + "</span>" : "") +
-            "</button>";
-        }).join("") + "</div>";
-    }).join("");
-    if (!shown.length) h += '<div class="t-empty">No trial matches this filter.</div>';
-    $("matrix").innerHTML = h;
   }
 
   // ---------- events on the page ----------
-  $("kpis").addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (b) { state.filter = b.dataset.f; render(); } });
-  $("chips").addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (b) { state.filter = b.dataset.f; render(); } });
+  function setFilter(e) { var b = e.target.closest("[data-f]"); if (!b) return; state.filter = state.filter === b.dataset.f ? "all" : b.dataset.f; render(); }
+  $("kpis").addEventListener("click", setFilter);
+  $("showing").addEventListener("click", function (e) { if (e.target.closest("[data-f]")) { state.filter = "all"; state.q = ""; $("tq").value = ""; render(); } });
   var qt; $("tq").addEventListener("input", function () { var v = this.value; clearTimeout(qt); qt = setTimeout(function () { state.q = v.trim(); render(); }, 150); });
-  function onOpen(e) {
+  $("list").addEventListener("click", function (e) {
     var b = e.target.closest("[data-id],[data-new]"); if (!b) return;
     if (b.dataset.id) openTrial(state.rows.find(function (r) { return r.id === b.dataset.id; }));
     else { var p = b.dataset.new.split("|"); openTrial(null, { customer: p[0], product: p[1] }); }
-  }
-  $("matrix").addEventListener("click", onOpen);
-  $("fuList").addEventListener("click", onOpen);
+  });
   $("btnAdd").addEventListener("click", function () { openTrial(null, {}); });
   document.querySelectorAll("dialog").forEach(function (d) { d.addEventListener("click", function (e) { if (e.target.closest("[data-close]") || e.target === d) d.close(); }); });
 
   // ---------- trial dialog ----------
-  $("fStatus").innerHTML = STATUS.map(function (s) { return '<button type="button" role="radio" class="st st-' + s.id + '" data-s="' + s.id + '">' + esc(s.label) + "</button>"; }).join("");
+  // Big tracker in the dialog: tap a step to set the status; the Result step has Good and NG
+  function drawTrack() {
+    var r = { id: state.editing ? state.editing.id : "", status: state.status };
+    var btn = function (id, label) { return '<button type="button" role="radio" aria-checked="' + (state.status === id || (ST[state.status].old && ST[state.status].group === ST[id].group && ST[id].step === 3)) + '" data-s="' + id + '" class="tb tb-' + id + '">' + label + "</button>"; };
+    $("fTrack").innerHTML = tracker(r, true) + '<div class="tr-set"><span>Set status:</span>' + btn("pending", "Introduced") + btn("sample", "Sample sent") + btn("running", "Trial running") +
+      btn("good", "Trial good") + btn("ng", "Trial NG") + btn("po", "PO closed") + "</div>";
+  }
   function setStatus(s) {
     state.status = s;
-    $("fStatus").querySelectorAll("[data-s]").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.s === s)); });
-    document.querySelector(".tr-po").hidden = !(s === "po" || s === "quotation");
-    document.querySelector(".tr-reason").hidden = !(s === "ng" || s === "lost");
+    drawTrack();
+    document.querySelector(".tr-po").hidden = s !== "po";
+    document.querySelector(".tr-reason").hidden = ST[s].group !== "ng";
   }
-  $("fStatus").addEventListener("click", function (e) { var b = e.target.closest("[data-s]"); if (b) setStatus(b.dataset.s); });
+  $("fTrack").addEventListener("click", function (e) { var b = e.target.closest("[data-s]"); if (b) setStatus(b.dataset.s); });
   $("fQuick").addEventListener("click", function (e) { var b = e.target.closest("[data-d]"); if (!b) return; var n = +b.dataset.d; $("fFollow").value = n ? addDays(n) : ""; });
 
   function openTrial(r, preset) {
@@ -307,8 +300,8 @@
     var row = {
       status: state.status, remarks: $("fRemarks").value.trim(), next_action: $("fNext").value.trim(),
       follow_up: $("fFollow").value || null, owner: $("fOwner").value || null, customer_pic: $("fPic").value.trim(),
-      po_qty: (state.status === "po" || state.status === "quotation") ? $("fQty").value.trim() : (r ? r.po_qty : ""),
-      reason: (state.status === "ng" || state.status === "lost") ? $("fReason").value.trim() : "", price_concern: $("fPrice").checked,
+      po_qty: state.status === "po" ? $("fQty").value.trim() : (r ? r.po_qty : ""),
+      reason: ST[state.status].group === "ng" ? $("fReason").value.trim() : "", price_concern: $("fPrice").checked,
       monthly_qty: $("fMonthly").value === "" ? null : Number($("fMonthly").value), monthly_unit: $("fUnit").value.trim()
     };
     if (row.monthly_qty != null && !(row.monthly_qty >= 0)) { toast("Monthly need must be a number."); return; }
@@ -370,7 +363,7 @@
       '<div class="rp-k"><div class="b"><b>' + c.customers + '</b>Customers</div><div class="b"><b>' + c.total + '</b>Total Trials</div><div class="g"><b>' + c.good +
       '</b>Trial Good</div><div class="r"><b>' + c.ng + '</b>Trial NG</div><div class="a"><b>' + c.pending + "</b>Pending Trial</div></div>";
     var lines = hl.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
-    if (!$("needBox").hidden) h += '<div class="rp-nd"><h2>Monthly Need</h2>' + $("needList").innerHTML + "</div>";
+    var nh = needsHtml(); if (nh) h += '<div class="rp-nd"><h2>Monthly Need</h2>' + nh + "</div>";
     if (lines.length) h += '<div class="rp-hl"><h2>Key Highlights</h2><ul>' + lines.map(function (l) {
       var m = l.match(/^([^:]{1,40}):\s*(.*)$/); return "<li>" + (m ? "<b>" + esc(m[1]) + ":</b> " + esc(m[2]) : esc(l)) + "</li>";
     }).join("") + "</ul></div>";
