@@ -201,5 +201,5 @@ It reads every table and emails three files: `tamura-backup-<date>.json.gz` (eve
 ## Product trials (MIPOX trial & sales tracking)
 
 Run `supabase/trials.sql` once. It creates the trial tables and adds the trials of the 30 Nov 2026 report (only when the table is empty).
-The page `trials/` shows a customer × product matrix with status (pending → sample → running → good / NG → quotation → PO, or lost), next follow-up date, follow-up owner, customer PIC, price concern and a history per trial.
+The page `trials/` shows a customer × product matrix with status (pending → sample → running → good / NG → quotation → PO, or lost), next follow-up date, follow-up owner, customer PIC, monthly need (quantity + unit per month, totalled per product: PO closed vs. still to win), price concern and a history per trial.
 Export Excel, or Report / PDF for the same layout as the monthly report. Follow-ups that are due also appear in the 5 pm phone reminder.

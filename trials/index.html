@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../styles.css?v=20261208a">
-<link rel="stylesheet" href="trials.css?v=20261209a">
+<link rel="stylesheet" href="trials.css?v=20261209b">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.1/dist/umd/supabase.js"></script>
 <script>if (!window.supabase || !window.supabase.createClient) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>');</script>
@@ -87,6 +87,11 @@
 
     <div class="t-kpis" id="kpis"></div>
 
+    <section class="t-card t-need" id="needBox" hidden>
+      <header class="t-ch"><h2>Monthly need</h2><span class="t-cn">customer usage per month · PO closed vs. still to win</span></header>
+      <div class="t-needs" id="needList"></div>
+    </section>
+
     <section class="t-card t-fu" id="fuBox" hidden>
       <header class="t-ch"><h2>Follow-ups</h2><span class="t-cn" id="fuCount"></span></header>
       <div id="fuList"></div>
@@ -125,6 +130,8 @@
           <span class="tr-quick" id="fQuick"><button type="button" data-d="1">Tomorrow</button><button type="button" data-d="7">+1 week</button><button type="button" data-d="14">+2 weeks</button><button type="button" data-d="0">Clear</button></span>
         </label>
         <label>Follow-up by (Tamura)<select id="fOwner"><option value="">Nobody yet</option></select></label>
+        <label>Monthly need <span class="tr-mn"><input id="fMonthly" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 20"><input id="fUnit" list="unitList" maxlength="20" placeholder="pcs"><em>/ month</em></span></label>
+        <datalist id="unitList"><option value="pcs"><option value="L"><option value="kg"><option value="can"><option value="bottle"><option value="pail"><option value="drum"></datalist>
         <label>Customer PIC<input id="fPic" maxlength="120" placeholder="Mr. Johan"></label>
         <label class="tr-po">PO quantity<input id="fQty" maxlength="60" placeholder="20 pcs"></label>
         <label class="tr-reason">Reason (NG / lost)<input id="fReason" list="reasonList" maxlength="120"></label>
@@ -164,6 +171,6 @@
 <div id="report" class="rp" aria-hidden="true"></div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="trials.js?v=20261209a"></script>
+<script src="trials.js?v=20261209b"></script>
 </body>
 </html>

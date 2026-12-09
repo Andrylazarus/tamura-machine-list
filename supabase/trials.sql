@@ -2,6 +2,7 @@
 -- Product Trial (MIPOX trial & sales tracking).
 -- One row per customer × product, with its status, follow-up date and history.
 --   Status: pending → sample → running → good / ng → quotation → po  (or lost)
+--   Monthly need: how much of the product the customer uses per month (quantity + unit)
 -- Everyone with an account (admin or viewer) can read, add and update trials; only admins delete.
 -- Every change of status, remarks or next action is written to product_trial_log automatically.
 -- At the end, the trials of the 30 Nov 2026 report are added once (only when the table is empty).
@@ -28,6 +29,9 @@ create table if not exists public.product_trials (
   updated_at     timestamptz not null default now(),
   unique (customer, product)
 );
+-- Customer's monthly need of this product (e.g. 20 pcs / month); added later, so also for tables made before
+alter table public.product_trials add column if not exists monthly_qty numeric check (monthly_qty is null or monthly_qty >= 0);
+alter table public.product_trials add column if not exists monthly_unit text not null default '' check (length(monthly_unit) <= 20);
 create index if not exists product_trials_follow_idx on public.product_trials (follow_up) where follow_up is not null;
 
 create table if not exists public.product_trial_log (
@@ -100,6 +104,10 @@ begin
   end if;
   if new.remarks is distinct from old.remarks and new.remarks <> '' then
     insert into public.product_trial_log (trial_id, kind, body, created_by) values (new.id, 'change', 'Remarks: ' || new.remarks, auth.uid());
+  end if;
+  if (new.monthly_qty is distinct from old.monthly_qty or new.monthly_unit is distinct from old.monthly_unit) and new.monthly_qty is not null then
+    insert into public.product_trial_log (trial_id, kind, body, created_by)
+    values (new.id, 'change', 'Monthly need: ' || rtrim(to_char(new.monthly_qty, 'FM999999990.##'), '.') || ' ' || new.monthly_unit || ' / month', auth.uid());
   end if;
   if new.next_action is distinct from old.next_action and new.next_action <> '' then
     insert into public.product_trial_log (trial_id, kind, body, created_by) values (new.id, 'change', 'Next action: ' || new.next_action, auth.uid());

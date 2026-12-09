@@ -42,6 +42,8 @@
     var n = days(s); if (n == null) return null;
     return n < 0 ? { cls: "late", text: (-n) + "d late" } : n === 0 ? { cls: "today", text: "Today" } : n === 1 ? { cls: "soon", text: "Tomorrow" } : n <= 7 ? { cls: "soon", text: "In " + n + " days" } : { cls: "", text: fmtDate(s) };
   }
+  function num(n) { return Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
+  function need(r) { return r.monthly_qty != null && r.monthly_qty !== "" ? num(r.monthly_qty) + (r.monthly_unit ? " " + r.monthly_unit : "") + " / month" : ""; }
   function productsOf(rows) {
     var set = {}; rows.forEach(function (r) { set[r.product] = 1; });
     return Object.keys(set).sort(function (a, b) {
@@ -150,10 +152,29 @@
       return '<button class="t-chip" type="button" data-f="' + f.id + '" aria-pressed="' + (state.filter === f.id) + '">' + esc(f.label) + " <b>" + n + "</b></button>";
     }).join("");
 
+    renderNeeds();
     renderFollowUps();
     renderMatrix();
     $("legend").innerHTML = STATUS.map(function (s) { return '<span class="st st-' + s.id + '">' + esc(s.label) + "</span>"; }).join("") +
       '<span class="lg-note">Report counts: Trial good = good + quotation + PO · NG = NG + lost · Pending = pending + sample + running</span>';
+  }
+
+  // Sum of monthly need per product (per unit): PO closed = current business, open = still to win, NG/lost left out
+  function renderNeeds() {
+    var with_ = state.rows.filter(function (r) { return r.monthly_qty != null && r.monthly_qty !== ""; });
+    $("needBox").hidden = !with_.length;
+    if (!with_.length) return;
+    var sum = function (list) {
+      var by = {}; list.forEach(function (r) { var u = r.monthly_unit || ""; by[u] = (by[u] || 0) + Number(r.monthly_qty); });
+      var keys = Object.keys(by); return keys.length ? keys.map(function (u) { return num(by[u]) + (u ? " " + u : ""); }).join(" + ") : "–";
+    };
+    $("needList").innerHTML = productsOf(state.rows).map(function (p) {
+      var mine = with_.filter(function (r) { return r.product === p; });
+      if (!mine.length) return "";
+      var po = mine.filter(function (r) { return r.status === "po"; }), open = mine.filter(function (r) { return r.status !== "po" && ST[r.status].group !== "ng"; });
+      return '<div class="t-nd"><b>' + esc(p) + '</b><span class="t-nd-po"><em>PO closed</em>' + esc(sum(po)) + '</span><span class="t-nd-op"><em>Still to win</em>' + esc(sum(open)) +
+        '</span><span class="t-nd-c">' + mine.length + " customer" + (mine.length > 1 ? "s" : "") + " with a monthly need</span></div>";
+    }).join("");
   }
 
   function renderFollowUps() {
@@ -190,6 +211,7 @@
             '<span class="t-top"><span class="st st-' + r.status + '">' + esc(ST[r.status].label) + "</span>" +
             (r.price_concern ? '<span class="t-tag" title="Price concern">Price</span>' : "") + (r.po_qty && r.status === "po" ? '<span class="t-qty">' + esc(r.po_qty) + "</span>" : "") + "</span>" +
             '<span class="t-rm">' + esc(r.next_action || r.remarks) + "</span>" +
+            (need(r) ? '<span class="t-need">' + esc(need(r)) + "</span>" : "") +
             (w && ST[r.status].group !== "ng" ? '<span class="t-when ' + w.cls + '">Follow-up · ' + esc(w.text) + "</span>" : "") +
             "</button>";
         }).join("") + "</div>";
@@ -235,6 +257,7 @@
     setStatus(nw ? "pending" : r.status);
     $("fRemarks").value = nw ? "" : r.remarks; $("fNext").value = nw ? "" : r.next_action;
     $("fFollow").value = nw ? "" : (r.follow_up || ""); $("fOwner").value = nw ? (state.user ? state.user.id : "") : (r.owner || "");
+    $("fMonthly").value = nw || r.monthly_qty == null ? "" : r.monthly_qty; $("fUnit").value = nw ? "" : (r.monthly_unit || "");
     $("fPic").value = nw ? "" : r.customer_pic; $("fQty").value = nw ? "" : r.po_qty; $("fReason").value = nw ? "" : r.reason;
     $("fPrice").checked = !nw && r.price_concern;
     $("trHist").hidden = nw; $("histList").innerHTML = ""; $("fNote").value = "";
@@ -280,8 +303,10 @@
       status: state.status, remarks: $("fRemarks").value.trim(), next_action: $("fNext").value.trim(),
       follow_up: $("fFollow").value || null, owner: $("fOwner").value || null, customer_pic: $("fPic").value.trim(),
       po_qty: (state.status === "po" || state.status === "quotation") ? $("fQty").value.trim() : (r ? r.po_qty : ""),
-      reason: (state.status === "ng" || state.status === "lost") ? $("fReason").value.trim() : "", price_concern: $("fPrice").checked
+      reason: (state.status === "ng" || state.status === "lost") ? $("fReason").value.trim() : "", price_concern: $("fPrice").checked,
+      monthly_qty: $("fMonthly").value === "" ? null : Number($("fMonthly").value), monthly_unit: $("fUnit").value.trim()
     };
+    if (row.monthly_qty != null && !(row.monthly_qty >= 0)) { toast("Monthly need must be a number."); return; }
     if (!r) {
       row.customer = $("fCustomer").value.trim(); row.product = $("fProduct").value.trim();
       if (!row.customer || !row.product) { toast("Customer and product are required."); return; }
@@ -312,12 +337,12 @@
     if (typeof XLSX === "undefined") { toast("The Excel tool did not load. Check your internet connection and reload."); return; }
     var data = sortedRows().map(function (r) {
       return { Customer: r.customer, Product: r.product, "Trial status": REPORT_LABEL[ST[r.status].group], Detail: ST[r.status].label,
-        "Remarks / description": r.remarks, "Action plan & next steps": r.next_action, "Customer PIC": r.customer_pic, "Follow-up by": person(r.owner),
+        "Remarks / description": r.remarks, "Action plan & next steps": r.next_action, "Monthly need": r.monthly_qty == null ? "" : Number(r.monthly_qty), "Unit": r.monthly_unit || "", "Customer PIC": r.customer_pic, "Follow-up by": person(r.owner),
         "Next follow-up": r.follow_up || "", "Price concern": r.price_concern ? "Yes" : "", "PO quantity": r.po_qty, "Reason (NG / lost)": r.reason,
         "Last change": fmtDate(r.updated_at) };
     });
     var ws = XLSX.utils.json_to_sheet(data);
-    ws["!cols"] = [22, 12, 14, 14, 50, 44, 18, 16, 14, 12, 12, 26, 14].map(function (w) { return { wch: w }; });
+    ws["!cols"] = [22, 12, 14, 14, 50, 44, 12, 8, 18, 16, 14, 12, 12, 26, 14].map(function (w) { return { wch: w }; });
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Product trials");
     XLSX.writeFile(wb, "MIPOX Product Trials " + TODAY + ".xlsx");
   });
@@ -340,17 +365,18 @@
       '<div class="rp-k"><div class="b"><b>' + c.customers + '</b>Customers</div><div class="b"><b>' + c.total + '</b>Total Trials</div><div class="g"><b>' + c.good +
       '</b>Trial Good</div><div class="r"><b>' + c.ng + '</b>Trial NG</div><div class="a"><b>' + c.pending + "</b>Pending Trial</div></div>";
     var lines = hl.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!$("needBox").hidden) h += '<div class="rp-nd"><h2>Monthly Need</h2>' + $("needList").innerHTML + "</div>";
     if (lines.length) h += '<div class="rp-hl"><h2>Key Highlights</h2><ul>' + lines.map(function (l) {
       var m = l.match(/^([^:]{1,40}):\s*(.*)$/); return "<li>" + (m ? "<b>" + esc(m[1]) + ":</b> " + esc(m[2]) : esc(l)) + "</li>";
     }).join("") + "</ul></div>";
-    h += '<table class="rp-t"><colgroup><col style="width:14%"><col style="width:10%"><col style="width:13%"><col style="width:34%"><col style="width:29%"></colgroup><thead><tr><th>Customer</th><th>Product</th><th>Trial Status</th><th>Remarks / Description</th><th>Action Plan &amp; Next Steps</th></tr></thead>';
+    h += '<table class="rp-t"><colgroup><col style="width:13%"><col style="width:9%"><col style="width:12%"><col style="width:10%"><col style="width:30%"><col style="width:26%"></colgroup><thead><tr><th>Customer</th><th>Product</th><th>Trial Status</th><th>Monthly Need</th><th>Remarks / Description</th><th>Action Plan &amp; Next Steps</th></tr></thead>';
     customersOf(rows).forEach(function (cu, ci) {
       var mine = rows.filter(function (r) { return r.customer === cu; });
       h += '<tbody class="' + (ci % 2 ? "alt" : "") + '">' + mine.map(function (r, i) {
         var g = ST[r.status].group;
         return "<tr>" + (i === 0 ? '<td class="cu" rowspan="' + mine.length + '">' + esc(cu) + "</td>" : "") + '<td class="pr">' + esc(r.product) + '</td><td class="s s-' + g + '">' + esc(REPORT_LABEL[g]) +
           (r.status === "po" ? '<small>PO closed' + (r.po_qty ? " · " + esc(r.po_qty) : "") + "</small>" : r.status !== "good" && r.status !== "pending" && r.status !== "ng" ? "<small>" + esc(ST[r.status].label) + "</small>" : "") +
-          "</td><td>" + esc(r.remarks) + "</td><td>" + esc(r.next_action) + (r.follow_up && g !== "ng" ? '<small>Follow-up ' + esc(fmtDate(r.follow_up)) + (r.customer_pic ? " · " + esc(r.customer_pic) : "") + "</small>" : "") + "</td></tr>";
+          "</td><td class=\"mn\">" + esc(need(r).replace(" / month", "")) + "</td><td>" + esc(r.remarks) + "</td><td>" + esc(r.next_action) + (r.follow_up && g !== "ng" ? '<small>Follow-up ' + esc(fmtDate(r.follow_up)) + (r.customer_pic ? " · " + esc(r.customer_pic) : "") + "</small>" : "") + "</td></tr>";
       }).join("") + "</tbody>";
     });
     h += '</table><p class="rp-f">PT. Tamura Trade Indonesia | MIPOX Trial &amp; Sales Tracking | Updated ' + esc(fmtDate(TODAY)) + "</p>";
