@@ -922,7 +922,8 @@
     user = u;
     const p = await sb.from("profiles").select("role,email").eq("id", u.id).maybeSingle();
     if (p.error) return gate("login", "Could not check your account: " + p.error.message);
-    const role = p.data && p.data.role;
+    let role = p.data && p.data.role;
+    if (window.APP_VIEW_ROLE) role = window.APP_VIEW_ROLE(role);   // admin "View as"
     if (window.APP_FOR_SALES && window.APP_FOR_SALES(role)) return;   // sales: no calibration report, transport, schedule, attendance
     if (role !== "admin" && role !== "viewer" && role !== "sales") return gate("pending");
     // The task board is open to every approved account; the schedule is for admins (and the owner account).

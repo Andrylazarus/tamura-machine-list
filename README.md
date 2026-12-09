@@ -209,3 +209,19 @@ Export Excel, or Report / PDF for the same layout as the monthly report. Follow-
 Run `supabase/sales.sql` once. The admin can then give an account the role **sales** under Machine List → Users.
 In the database a sales account has the same rights as a viewer (Machine List, Stock, Daily Report, Team Task, Product trials).
 On the website it gets its own Home (product trials first) and no Calibration report, Transport claim, Schedule or Attendance.
+
+## Orders (PO jual / PO beli) linked to Stock
+
+Run `supabase/orders.sql` once, after `stock.sql` and `sales.sql`.
+
+- **PO beli** (to a supplier): Draft → Ordered → *Receive…* adds the received quantities to Stock (partial arrivals are fine) → Received.
+- **PO jual** (from a customer): Draft → Confirmed → *Deliver…* takes the quantities out of Stock (refused when there is not enough) → Delivered → Invoiced (needs the invoice number) → Paid.
+- Every item on an order is picked from Stock (spare parts, MIPOX products RF / PL / Eco Cleaner, machines). New stock type: **Product**.
+- Admin and sales create and change orders and see prices. Viewers see orders without prices; the prices are in their own table (`order_prices`) that only admin and sales can read.
+- Receive/deliver goes through the `order_move()` function so stock, the order and the history always agree. Every stock change (also a manual edit in Stock) is written to `stock_moves`.
+- Stock shows per item: **+ on order** (open PO beli), **reserved** (open PO jual, not delivered yet) and **free** (in stock minus reserved). The item dialog shows open orders and the stock history.
+- An order that has already received or delivered something cannot be deleted or cancelled.
+
+## Admin: View as
+
+An admin sees a **View as** switch in the header (Admin / Viewer / Sales). It changes only the screens, to check what other people see; changes are still saved as admin. An orange bar shows while viewing as another role, with *Back to admin*.

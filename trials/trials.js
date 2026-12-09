@@ -78,6 +78,7 @@
     state.user = user;
     sb.from("profiles").select("role").eq("id", user.id).maybeSingle().then(function (res) {
       var role = res.data && res.data.role;
+      if (window.APP_VIEW_ROLE) role = window.APP_VIEW_ROLE(role);   // admin "View as"
       window.APP_FOR_SALES && window.APP_FOR_SALES(role);
       if (role !== "admin" && role !== "viewer" && role !== "sales") { $("pendingEmail").textContent = user.email || ""; show("viewPending"); return; }
       state.role = role;

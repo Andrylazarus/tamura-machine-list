@@ -561,3 +561,14 @@ table.daily .nextline b{color:var(--fg);font-weight:600}
   .mv-tk{grid-template-columns:auto minmax(0,1fr)} .mv-tk-m{grid-column:2}
   .dlg fieldset.edit-only,.dlg #mfSet{padding:12px}
 }
+
+/* Stocks ↔ Orders: on order / reserved in the list, open orders and stock history in the item dialog */
+.sub.flow { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 2px; }
+.sub.flow .in, .st-flow b.in { color: var(--ok); font-weight: 600; }
+.sub.flow .out, .st-flow b.out { color: var(--warn); font-weight: 600; }
+.st-flow { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); margin-top: 6px; }
+.st-flow h3 { margin: 4px 0 0; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.st-flow ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.st-flow li span { color: var(--muted); font-size: 12.5px; }
+.st-flow a { color: inherit; } .st-flow li a:hover { color: var(--accent); }
+.st-links { margin: 4px 0 0; font-size: 13px; } .st-links a { color: var(--accent); font-weight: 600; }

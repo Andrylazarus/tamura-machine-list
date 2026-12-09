@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tamura Service Portal · Orders</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0f2747">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tamura">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="../js/pwa.js?v=20261202a" defer></script>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../styles.css?v=20261209h">
+<link rel="stylesheet" href="../trials/trials.css?v=20261209c">
+<link rel="stylesheet" href="orders.css?v=20261209a">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.1/dist/umd/supabase.js"></script>
+<script>if (!window.supabase || !window.supabase.createClient) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>');</script>
+<script src="../js/config.js?v=20261209i"></script>
+</head>
+<body>
+
+<!-- ================= Login ================= -->
+<section class="auth" id="viewLogin" hidden>
+  <div class="auth-card">
+    <div class="brand"><span class="mark lg" aria-hidden="true">T</span><span class="eyebrow">Service portal</span><h1>Tamura Service Portal</h1></div>
+    <form id="loginForm">
+      <label>Email<input id="loginEmail" type="email" autocomplete="username" required></label>
+      <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required></label>
+      <div id="loginMsg" class="msg" hidden></div>
+      <button class="btn primary" type="submit" id="btnLogin">Log in</button>
+    </form>
+    <p class="help">Use the same account as the Machine List. First time, or forgot your password? <a href="../">Set it on the Machine List page</a>.</p>
+  </div>
+</section>
+
+<section class="auth" id="viewPending" hidden>
+  <div class="auth-card">
+    <h1>Waiting for approval</h1>
+    <p class="help">You are logged in as <strong id="pendingEmail"></strong>, but an administrator still has to give you access.</p>
+    <div class="actions"><button class="btn" type="button" data-logout>Log out</button></div>
+  </div>
+</section>
+
+<!-- ================= Home ================= -->
+<div id="viewApp" hidden>
+  <header class="appbar">
+    <div class="appbar-in">
+      <a class="logo" href="../home/" aria-label="Tamura service portal home"><span class="mark" aria-hidden="true">T</span><span class="logo-t"><b>Tamura</b><i>Service portal</i></span></a>
+      <nav class="mainnav" aria-label="Sections">
+        <a href="../home/">Home</a>
+        <a href="../">Machines</a>
+        <a href="../stock/">Stock</a>
+        <a href="../daily/">Daily report</a>
+        <a href="../attendance/" data-off hidden>Attendance<span class="beta" title="Still being tested and may change">Beta</span></a>
+        <a href="../calibration/" data-owner hidden>Calibration report</a>
+        <a href="../transport/" data-owner hidden>Transport claim</a>
+        <a href="../tasks/">Team tasks</a>
+        <a href="../trials/">Product trials</a>
+        <a href="./" aria-current="page">Orders</a>
+        <a href="../schedule/" data-off hidden>Schedule</a>
+      </nav>
+      <div class="account">
+        <span class="who"><span id="userEmail"></span><span class="role" id="userRole"></span></span>
+        <button class="navbtn" type="button" data-logout>Log out</button>
+      </div>
+    </div>
+  </header>
+
+    <div class="wrap ord">
+    <div class="t-head">
+      <div>
+        <p class="t-eyebrow">PO beli · stock · PO jual</p>
+        <h1>Orders</h1>
+        <p class="t-sub" id="oSub">Loading…</p>
+      </div>
+      <div class="t-actions">
+        <button class="btn" type="button" id="btnExport">Export Excel</button>
+        <button class="btn" type="button" id="btnNewBuy" hidden>+ PO beli</button>
+        <button class="btn primary" type="button" id="btnNewSell" hidden>+ PO jual</button>
+      </div>
+    </div>
+
+    <div class="o-tabs" role="tablist">
+      <button class="o-tab" type="button" role="tab" data-k="sell" aria-selected="true">PO jual <small>to customers</small> <b id="nSell"></b></button>
+      <button class="o-tab" type="button" role="tab" data-k="buy" aria-selected="false">PO beli <small>to suppliers</small> <b id="nBuy"></b></button>
+    </div>
+
+    <div class="t-kpis o-kpis" id="kpis"></div>
+
+    <div class="t-tools">
+      <label class="t-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" id="oq" placeholder="PO number, customer, supplier, item…" aria-label="Filter orders"></label>
+      <span class="t-showing" id="showing"></span>
+    </div>
+
+    <div class="t-card o-list" id="list"><div class="t-empty">Loading orders…</div></div>
+  </div>
+</div>
+
+<!-- Order -->
+<dialog id="dlgOrder" aria-labelledby="odTitle">
+  <form class="dlg" id="odForm" method="dialog" autocomplete="off">
+    <div class="dlg-head"><h2 id="odTitle">Order</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+    <div class="dlg-body">
+      <div class="od-flow" id="odFlow"></div>
+      <div class="od-grid">
+        <label><span class="req" id="lParty">Customer</span><input id="fParty" list="partyList" maxlength="120"></label>
+        <datalist id="partyList"></datalist>
+        <label><span id="lNumber">Customer PO number</span><input id="fNumber" maxlength="60"></label>
+        <label>Order date<input type="date" id="fDate"></label>
+        <label><span id="lExpected">Delivery date</span><input type="date" id="fExpected"></label>
+        <label class="od-inv">Invoice number<input id="fInvoice" maxlength="60"></label>
+        <label class="wide">Notes<textarea id="fNotes" rows="2" maxlength="2000"></textarea></label>
+      </div>
+      <section class="od-lines">
+        <div class="od-lh"><h3>Items</h3><span class="help">from Stocks</span></div>
+        <div class="od-table" id="odLines"></div>
+        <datalist id="stockList"></datalist>
+        <button class="btn" type="button" id="btnAddLine">+ Add item</button>
+      </section>
+      <section class="od-move" id="odMove" hidden></section>
+      <section class="od-hist" id="odHist" hidden><h3>Stock movements</h3><ol id="histList"></ol></section>
+      <p class="help" id="odMeta"></p>
+    </div>
+    <div class="dlg-foot">
+      <div id="odLeft"></div>
+      <div class="r" id="odRight">
+        <button class="btn" type="button" data-close>Close</button>
+        <button class="btn primary" type="submit" id="btnSave">Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="orders.js?v=20261209a"></script>
+</body>
+</html>

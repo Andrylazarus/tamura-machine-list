@@ -6,7 +6,7 @@
   var FIELDS = ["kind", "name", "brand", "model", "partNo", "qty", "unit", "minQty", "location", "condition", "notes"];
   var COL = { partNo: "part_no", minQty: "min_qty" };
   var NUM = { qty: 1, minQty: 1 };
-  var KIND_LABEL = { part: "Spare part", machine: "Machine" };
+  var KIND_LABEL = { part: "Spare part", machine: "Machine", product: "Product (MIPOX)" };
   var ST_LABEL = { ok: "In stock", low: "Low stock", out: "Out of stock" };
   var ST_ORDER = ["out", "low", "ok"], ST_PILL = { ok: "ok", low: "warn", out: "bad" };
   var FACETS = [{ k: "kind", label: "Type" }, { k: "brand", label: "Brand" }, { k: "model", label: "Machine model" }, { k: "location", label: "Location" }, { k: "st", label: "Stock status" }];
@@ -52,6 +52,7 @@
     state.user = user;
     sb.from("profiles").select("role,email").eq("id", user.id).maybeSingle().then(function (res) {
       var role = res.data && res.data.role;
+      if (window.APP_VIEW_ROLE) role = window.APP_VIEW_ROLE(role);   // admin "View as"
       if (window.APP_FOR_SALES && window.APP_FOR_SALES(role)) return;   // sales: no calibration report, transport, schedule, attendance
       if (role !== "admin" && role !== "viewer" && role !== "sales") { $("pendingEmail").textContent = user.email || ""; show("viewPending"); return; }
       state.role = role;
@@ -76,15 +77,28 @@
   function fromRow(r) {
     var m = { _id: r.id, createdBy: r.created_by || "", updatedAt: r.updated_at };
     FIELDS.forEach(function (f) { var v = r[COL[f] || f]; m[f] = NUM[f] ? (Number(v) || 0) : (v == null ? "" : String(v)); });
-    if (m.kind !== "machine") m.kind = "part";
+    if (m.kind !== "machine" && m.kind !== "product") m.kind = "part";
     return m;
   }
   function load() {
     return Promise.all([
       sb.from("stock_items").select("*").order("name").range(0, 4999),
-      sb.rpc("people")
+      sb.rpc("people"),
+      sb.from("orders").select("id,kind,number,party,status,expected_date").in("status", ["ordered", "confirmed", "partial"]),
+      sb.from("order_lines").select("order_id,stock_id,qty,done_qty")
     ]).then(function (out) {
       var res = out[0], pp = out[1];
+      // Purchase / sales orders (supabase/orders.sql): what is on its way in and what is promised to customers
+      state.flow = {}; state.openOrders = {};
+      if (out[2] && !out[2].error && out[3] && !out[3].error) {
+        (out[2].data || []).forEach(function (o) { state.openOrders[o.id] = o; });
+        (out[3].data || []).forEach(function (l) {
+          var o = state.openOrders[l.order_id], left = l.qty - l.done_qty; if (!o || left <= 0) return;
+          var f = state.flow[l.stock_id] || (state.flow[l.stock_id] = { inc: 0, out: 0, orders: [] });
+          if (o.kind === "buy") f.inc += left; else f.out += left;
+          f.orders.push({ o: o, left: left });
+        });
+      }
       if (!pp.error) { var p = {}; (pp.data || []).forEach(function (u) { p[u.id] = u.name; }); state.people = p; }
       state.ready = true;
       if (res.error) {
@@ -148,6 +162,12 @@
     $("facetBody").querySelectorAll(".facet-q").forEach(narrow);
   }
   function narrow(input) { var q = input.value.trim().toLowerCase(); input.parentNode.querySelectorAll(".opt").forEach(function (o) { o.hidden = !!q && o.textContent.toLowerCase().indexOf(q) < 0; }); }
+  function flowHtml(m) {
+    var f = (state.flow || {})[m._id]; if (!f) return "";
+    return '<div class="sub flow">' + (f.inc ? '<span class="in" title="Ordered from suppliers, not received yet">+' + f.inc + ' on order</span>' : '') +
+      (f.out ? '<span class="out" title="Sold to customers, not delivered yet">' + f.out + ' reserved</span>' : '') +
+      (f.out ? '<span title="In stock minus reserved">' + (m.qty - f.out) + ' free</span>' : '') + '</div>';
+  }
   function rowHtml(m) {
     var st = status(m), dash = '<span class="muted">—</span>';
     return '<tr class="row" data-id="' + esc(m._id) + '" tabindex="0">' +
@@ -156,7 +176,7 @@
       '<td data-l="' + (m.kind === "machine" ? "Model" : "For machine") + '">' + (m.model ? esc(m.model) : dash) + '</td>' +
       '<td data-l="' + (m.kind === "machine" ? "Serial no." : "Part no.") + '" class="mono">' + esc(m.partNo) + '</td>' +
       '<td data-l="In stock" class="nw c-qty"><b class="qty">' + m.qty + '</b> <span class="sub">' + esc(m.unit) + '</span> <span class="pill ' + ST_PILL[st] + '">' + ST_LABEL[st] + '</span>' +
-        (m.minQty > 0 ? '<div class="sub">min. ' + m.minQty + '</div>' : '') + '</td>' +
+        (m.minQty > 0 ? '<div class="sub">min. ' + m.minQty + '</div>' : '') + flowHtml(m) + '</td>' +
       '<td data-l="Location">' + esc(m.location) + '</td>' +
       '<td data-l="Condition">' + esc(m.condition) + '</td>' +
       '<td data-l="Notes" class="c-pc">' + (m.notes ? '<span class="note">' + esc(m.notes) + '</span>' : '') + '</td>' +
@@ -174,7 +194,8 @@
     $("sItemsH").textContent = scope.length === list.length ? "all items" : "of " + list.length + " in total";
     document.querySelectorAll(".stat").forEach(function (b) { var v = b.dataset.st || ""; b.classList.toggle("active", !!v && only("st") === v); });
     var nm = list.filter(function (m) { return m.kind === "machine"; }).length;
-    $("lede").textContent = state.ready && list.length ? nm + (nm === 1 ? " machine" : " machines") + " · " + (list.length - nm) + " spare part " + (list.length - nm === 1 ? "item" : "items") + " · " + uniq(list, "brand").length + " brands" : "";
+    var np = list.filter(function (m) { return m.kind === "product"; }).length, nparts = list.length - nm - np;
+    $("lede").textContent = state.ready && list.length ? nm + (nm === 1 ? " machine" : " machines") + " · " + nparts + " spare part " + (nparts === 1 ? "item" : "items") + (np ? " · " + np + (np === 1 ? " product" : " products") : "") + " · " + uniq(list, "brand").length + " brands" : "";
     $("brandList").innerHTML = options(uniq(list, "brand")); $("modelList").innerHTML = options(uniq(list, "model")); $("locList").innerHTML = options(uniq(list, "location"));
 
     renderFacets(list);
@@ -258,7 +279,9 @@
     $("lName").textContent = mach ? "Machine name" : "Part name";
     $("lModel").textContent = mach ? "Model" : "For machine model";
     $("lPartNo").textContent = mach ? "Serial number" : "Part number";
-    $("e_name").placeholder = mach ? "e.g. SPI demo unit" : "e.g. Projection lamp, Z-axis motor";
+    var prod = $("e_kind").value === "product";
+    if (prod) { $("lName").textContent = "Product name"; $("lModel").textContent = "Type / size"; }
+    $("e_name").placeholder = mach ? "e.g. SPI demo unit" : prod ? "e.g. RF cleaning film, PL, Eco Cleaner" : "e.g. Projection lamp, Z-axis motor";
   }
   $("e_kind").addEventListener("change", kindLabels);
   function openEdit(id) {
@@ -273,8 +296,33 @@
       (!isAdmin() ? (ok ? "You added this item, so you can edit it." : "View only: you can edit the items you added yourself.") : "")) : "";
     $("btnSave").hidden = !ok;
     $("delArea").innerHTML = (m && canEdit(m)) ? '<button class="btn danger" type="button" id="btnDel">Delete</button>' : '';   // admin, or the person who added it
+    $("stFlow").innerHTML = ""; $("stFlow").hidden = true;
+    if (m) showFlow(m);
     $("dlgEdit").showModal();
     if (!m) setTimeout(function () { $("e_name").focus(); }, 30);
+  }
+  // Open orders and the last stock movements of one item (from supabase/orders.sql)
+  function showFlow(m) {
+    var f = (state.flow || {})[m._id], ord = f ? f.orders : [];
+    var dt = function (s) { return s ? new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : ""; };
+    var head = ord.length ? '<h3>Open orders</h3><ul class="st-ord">' + ord.map(function (x) {
+      return '<li><a href="../orders/?id=' + encodeURIComponent(x.o.id) + '"><b class="' + (x.o.kind === "buy" ? "in" : "out") + '">' + (x.o.kind === "buy" ? "+" : "−") + x.left + '</b> ' +
+        (x.o.kind === "buy" ? "PO beli from " : "PO jual to ") + esc(x.o.party) + (x.o.number ? " · " + esc(x.o.number) : "") + (x.o.expected_date ? " · " + dt(x.o.expected_date) : "") + '</a></li>';
+    }).join("") + "</ul>" : "";
+    var links = '<p class="st-links"><a href="../orders/?new=buy&stock=' + encodeURIComponent(m._id) + '">+ PO beli for this item</a> · <a href="../orders/?new=sell&stock=' + encodeURIComponent(m._id) + '">+ PO jual</a></p>';
+    var canOrder = state.role === "admin" || state.role === "sales";
+    sb.from("stock_moves").select("change,qty_after,reason,order_id,note,created_by,created_at").eq("stock_id", m._id).order("created_at", { ascending: false }).limit(15).then(function (res) {
+      if (!editing || editing._id !== m._id) return;
+      var mv = (res && !res.error && res.data) || [];
+      if (res && res.error && !ord.length) return;   // orders.sql not run yet
+      var RS = { received: "Received", delivered: "Delivered", manual: "Edited", added: "Added" };
+      $("stFlow").innerHTML = head + (mv.length ? '<h3>Stock history</h3><ul class="st-mv">' + mv.map(function (x) {
+        return '<li><b class="' + (x.change > 0 ? "in" : "out") + '">' + (x.change > 0 ? "+" : "") + x.change + '</b> ' + (RS[x.reason] || x.reason) + ' <span>→ ' + x.qty_after + ' · ' + dt(x.created_at) +
+          (x.created_by && state.people[x.created_by] ? " · " + esc(state.people[x.created_by]) : "") + (x.note ? " · " + esc(x.note) : "") +
+          (x.order_id && state.openOrders ? ' · <a href="../orders/?id=' + encodeURIComponent(x.order_id) + '">order</a>' : "") + '</span></li>';
+      }).join("") + "</ul>" : "") + (canOrder ? links : "");
+      $("stFlow").hidden = !$("stFlow").innerHTML;
+    });
   }
   $("btnAdd").addEventListener("click", function () { openEdit(null); });
   function step(d) { var el = $("e_qty"); el.value = Math.max(0, (parseInt(el.value, 10) || 0) + d); }

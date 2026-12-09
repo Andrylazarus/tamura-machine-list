@@ -47,7 +47,7 @@ stable
 security definer
 set search_path = public
 as $$
-  select p.id, p.email, coalesce(nullif(trim(p.name), ''), ''), p.role
+  select p.id, p.email, coalesce(nullif(trim(to_jsonb(p) ->> 'name'), ''), ''), p.role
   from public.profiles p
   where p.role in ('admin', 'viewer', 'sales')
     and public.app_role() in ('admin', 'viewer', 'sales')

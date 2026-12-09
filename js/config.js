@@ -27,6 +27,40 @@ window.APP_IS_OWNER = async function (email) {
   } catch (e) { return false; }
 };
 
+// ---------- Admin "View as": an admin can look at the site as a viewer or as sales ----------
+// Pages call this with the real role and use what it returns. Only the screens change: the database
+// still treats the account as admin, so changes made while viewing are made as admin.
+window.APP_VIEW_ROLE = function (role) {
+  window.APP_REAL_ROLE = role;
+  if (role !== "admin") return role;
+  var KEY = "tamura.viewAs", as = "";
+  try { as = sessionStorage.getItem(KEY) || ""; } catch (e) { /* storage blocked */ }
+  if (as !== "viewer" && as !== "sales") as = "";
+  var put = function () {
+    if (document.getElementById("viewAs")) return;
+    var sel = document.createElement("div");
+    sel.className = "nv-viewas"; sel.id = "viewAs"; sel.title = "See the site as another role (screens only)";
+    sel.innerHTML = '<span>View as</span><select aria-label="View as"><option value="">Admin</option><option value="viewer">Viewer</option><option value="sales">Sales</option></select>';
+    sel.querySelector("select").value = as;
+    sel.querySelector("select").addEventListener("change", function () {
+      try { if (this.value) sessionStorage.setItem(KEY, this.value); else sessionStorage.removeItem(KEY); } catch (e) { /* storage blocked */ }
+      location.reload();
+    });
+    var inner = document.querySelector(".appbar .appbar-in"), before = inner && (inner.querySelector(".nv-sbtn") || inner.querySelector(".account"));
+    if (inner) inner.insertBefore(sel, before || null);
+    else { sel.classList.add("float"); document.body.appendChild(sel); }
+    if (as) {
+      var bar = document.createElement("div");
+      bar.className = "nv-viewbar";
+      bar.innerHTML = "Viewing as <b>" + (as === "sales" ? "Sales" : "Viewer") + "</b>: screens only, you still save as admin. <button type=\"button\">Back to admin</button>";
+      bar.querySelector("button").addEventListener("click", function () { try { sessionStorage.removeItem(KEY); } catch (e) { /* storage blocked */ } location.reload(); });
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(put, 30); }); else setTimeout(put, 30);
+  return as || role;
+};
+
 // ---------- Sales accounts (supabase/sales.sql) ----------
 // Sales works like a viewer, but without Calibration report, Transport claim, Schedule and Attendance,
 // and with its own Home (product trials first). Every page calls this with the logged-in role; it
@@ -34,7 +68,7 @@ window.APP_IS_OWNER = async function (email) {
 window.APP_FOR_SALES = function (role) {
   if (role !== "sales") return false;
   var path = location.pathname, BLOCK = /\/(calibration|transport|schedule|attendance)\/(index\.html)?$/;
-  var root = /\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search|trials)\/(index\.html)?$/.test(path) ? "../" : "";
+  var root = /\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search|trials|orders)\/(index\.html)?$/.test(path) ? "../" : "";
   if (BLOCK.test(path)) { location.replace(root + "home/"); return true; }
   document.body.classList.add("role-sales");
   var trim = function () {
@@ -107,10 +141,10 @@ window.APP_MATCH = function (hay, q) {
 // ---------- Back + Home bar on every section (not on Home itself) ----------
 (function () {
   var path = location.pathname.replace(/index\.html$/, "");
-  var m = path.match(/\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search|trials)\/$/);
+  var m = path.match(/\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search|trials|orders)\/$/);
   var section = m ? m[1] : "machines";
   if (section === "home") return;
-  var NAMES = { machines: "Machines", stock: "Stock", daily: "Daily report", attendance: "Attendance", calibration: "Calibration report", transport: "Transport claim", tasks: "Team tasks", schedule: "Schedule", search: "Search", trials: "Product trials" };
+  var NAMES = { machines: "Machines", stock: "Stock", daily: "Daily report", attendance: "Attendance", calibration: "Calibration report", transport: "Transport claim", tasks: "Team tasks", schedule: "Schedule", search: "Search", trials: "Product trials", orders: "Orders" };
   var home = section === "machines" ? "home/" : "../home/";
   function goBack() {
     var sameSite = false;
@@ -180,10 +214,11 @@ window.APP_MATCH = function (hay, q) {
     transport: '<path d="M3 16V7a1 1 0 0 1 1-1h10v10M14 9h4l3 4v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
     tasks: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11"/>',
     trials: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
+    orders: '<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/>',
     schedule: '<path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>'
   };
-  function keyOf(href) { var m = String(href || "").match(/(home|stock|daily|attendance|calibration|transport|tasks|schedule|trials)\/?$/); return m ? m[1] : "machines"; }
-var NV_CSS = "body.nv2 .appbar{background:linear-gradient(180deg,#121c2b,var(--bar));box-shadow:0 1px 0 var(--bar-line),0 6px 18px rgba(8,13,22,.18)}\nbody.nv2 .appbar-in{min-height:60px;gap:18px}\nbody.nv2 .logo{padding-right:16px;border-right:1px solid var(--bar-line);height:32px}\nbody.nv2 .mark{box-shadow:inset 0 0 0 1px rgba(255,255,255,.15),0 2px 6px rgba(31,86,201,.45)}\nbody.nv2 .mainnav{align-self:center;gap:4px}\nbody.nv2 .mainnav a{gap:8px;height:36px;padding:0 12px;border:0;border-radius:8px;font-size:13.5px;color:var(--bar-muted);transition:background .15s,color .15s}\nbody.nv2 .mainnav a:hover{background:rgba(255,255,255,.06);color:var(--bar-fg)}\nbody.nv2 .mainnav a[aria-current=\"page\"]{background:rgba(122,162,255,.16);color:#fff;box-shadow:inset 0 0 0 1px rgba(122,162,255,.28)}\nbody.nv2 .mainnav a[aria-current=\"page\"] .nv-i{color:#9db8ff}\nbody.nv2 .nv-i{width:17px;height:17px;flex:none;opacity:.9}\nbody.nv2 .mainnav .beta{margin-left:0}\nbody.nv2 .nv-page,body.nv2 .nv-burger{display:none}\nbody.nv2 .nv-hide{display:none!important}\nbody.nv2 .account{position:relative;gap:0}\n.nv-ava{display:inline-flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;border-radius:999px;border:1px solid var(--bar-line);background:rgba(255,255,255,.04);color:var(--bar-fg)}\n.nv-ava:hover,.nv-ava[aria-expanded=\"true\"]{border-color:var(--bar-muted);background:rgba(255,255,255,.08)}\n.nv-ini{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#3b6fe0,#1f56c9);color:#fff;font-size:12px;font-weight:700;letter-spacing:.02em}\n.nv-ini.lg{width:40px;height:40px;font-size:14px;flex:none}\n.nv-car{width:14px;height:14px;color:var(--bar-muted)}\n.nv-sbtn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;margin-left:auto;border-radius:9px;border:1px solid var(--bar-line);background:rgba(255,255,255,.04);color:var(--bar-muted);font-size:13.5px;font-weight:500;text-decoration:none;flex:none}\n.nv-sbtn:hover,.nv-sbtn[aria-current=\"page\"]{color:#fff;background:rgba(255,255,255,.08);border-color:var(--bar-muted)}\n.nv-sbtn svg{width:17px;height:17px}\nbody.nv2 .nv-sbtn + .account{margin-left:10px}\n.nv-menu{position:absolute;right:0;top:calc(100% + 10px);width:264px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;z-index:40}\n.nv-mh{display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--line-2);background:var(--surface-2)}\n.nv-mt{display:grid;gap:2px;min-width:0}\n.nv-mail{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.nv-role{font-size:12px;color:var(--muted)}\n.nv-mi{display:grid;padding:6px}\n.nv-menu .nv-item{display:flex;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:8px;color:var(--fg);padding:10px 10px;font-size:13.5px;font-weight:500}\n.nv-menu .nv-item:hover{background:var(--surface-2)}\n.nv-menu .nv-item.out{color:var(--bad)}\n.nv-menu .nv-item[hidden]{display:none!important}\n@media (max-width:1100px) and (min-width:721px){body.nv2 .mainnav a .nv-t{display:none}body.nv2 .mainnav a .beta{display:none}body.nv2 .mainnav a{padding:0 10px}body.nv2 .mainnav a[aria-current=\"page\"] .nv-t{display:inline}}\n@media (max-width:720px){\n  body.nv2 .appbar-in{flex-wrap:nowrap;min-height:56px;padding-top:0;gap:10px}\n  body.nv2 .logo{border-right:0;padding-right:0}\n  body.nv2 .nv-burger{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid var(--bar-line);background:rgba(255,255,255,.04);color:var(--bar-fg);flex:none}\n  body.nv2 .nv-burger svg{width:20px;height:20px}\n  body.nv2 .nv-page{display:block;font-weight:600;font-size:16px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}\n  body.nv2 .mainnav{display:none;position:absolute;left:0;right:0;top:100%;height:auto;margin:0;flex-direction:column;gap:2px;padding:8px max(12px,env(safe-area-inset-left,0px)) 12px;background:var(--bar);border-bottom:1px solid var(--bar-line);box-shadow:0 18px 30px rgba(8,13,22,.35);overflow:visible}\n  body.nv2 .appbar.nv-open .mainnav{display:flex}\n  body.nv2 .mainnav a{height:46px;padding:0 12px!important;font-size:15px}\n  body.nv2 .mainnav a .nv-t{display:inline}\n  body.nv2 .account{margin-left:0}\n  .nv-car{display:none}\n  .nv-sbtn{width:40px;height:40px;padding:0;justify-content:center;border-radius:10px;color:var(--bar-fg)}\n  .nv-sbtn span{display:none}\n  body.nv2 .nv-sbtn + .account{margin-left:0}\n  .nv-ava{padding:3px;border:0;background:none}\n  .nv-menu{position:fixed;right:10px;left:auto;top:62px;width:min(300px,calc(100vw - 20px))}\n}";
+  function keyOf(href) { var m = String(href || "").match(/(home|stock|daily|attendance|calibration|transport|tasks|schedule|trials|orders)\/?$/); return m ? m[1] : "machines"; }
+var NV_CSS = "body.nv2 .appbar{background:linear-gradient(180deg,#121c2b,var(--bar));box-shadow:0 1px 0 var(--bar-line),0 6px 18px rgba(8,13,22,.18)}\nbody.nv2 .appbar-in{min-height:60px;gap:18px}\nbody.nv2 .logo{padding-right:16px;border-right:1px solid var(--bar-line);height:32px}\nbody.nv2 .mark{box-shadow:inset 0 0 0 1px rgba(255,255,255,.15),0 2px 6px rgba(31,86,201,.45)}\nbody.nv2 .mainnav{align-self:center;gap:4px}\nbody.nv2 .mainnav a{gap:8px;height:36px;padding:0 12px;border:0;border-radius:8px;font-size:13.5px;color:var(--bar-muted);transition:background .15s,color .15s}\nbody.nv2 .mainnav a:hover{background:rgba(255,255,255,.06);color:var(--bar-fg)}\nbody.nv2 .mainnav a[aria-current=\"page\"]{background:rgba(122,162,255,.16);color:#fff;box-shadow:inset 0 0 0 1px rgba(122,162,255,.28)}\nbody.nv2 .mainnav a[aria-current=\"page\"] .nv-i{color:#9db8ff}\nbody.nv2 .nv-i{width:17px;height:17px;flex:none;opacity:.9}\nbody.nv2 .mainnav .beta{margin-left:0}\nbody.nv2 .nv-page,body.nv2 .nv-burger{display:none}\nbody.nv2 .nv-hide{display:none!important}\nbody.nv2 .account{position:relative;gap:0}\n.nv-ava{display:inline-flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;border-radius:999px;border:1px solid var(--bar-line);background:rgba(255,255,255,.04);color:var(--bar-fg)}\n.nv-ava:hover,.nv-ava[aria-expanded=\"true\"]{border-color:var(--bar-muted);background:rgba(255,255,255,.08)}\n.nv-ini{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#3b6fe0,#1f56c9);color:#fff;font-size:12px;font-weight:700;letter-spacing:.02em}\n.nv-ini.lg{width:40px;height:40px;font-size:14px;flex:none}\n.nv-car{width:14px;height:14px;color:var(--bar-muted)}\n.nv-sbtn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;margin-left:auto;border-radius:9px;border:1px solid var(--bar-line);background:rgba(255,255,255,.04);color:var(--bar-muted);font-size:13.5px;font-weight:500;text-decoration:none;flex:none}\n.nv-sbtn:hover,.nv-sbtn[aria-current=\"page\"]{color:#fff;background:rgba(255,255,255,.08);border-color:var(--bar-muted)}\n.nv-sbtn svg{width:17px;height:17px}\nbody.nv2 .nv-sbtn + .account{margin-left:10px}\nbody.nv2 .mainnav a{flex:none}\nbody.nv2 .mainnav{min-width:0;overflow:hidden}\nbody.nv2 .mainnav.nv-tight a .nv-t,body.nv2 .mainnav.nv-tight a .beta{display:none}\nbody.nv2 .mainnav.nv-tight a{padding:0 10px}\nbody.nv2 .mainnav.nv-tight a[aria-current=\"page\"] .nv-t{display:inline}\n.nv-viewas{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;height:36px;padding:0 4px 0 10px;margin-left:auto;margin-right:8px;border-radius:9px;border:1px dashed var(--bar-muted);color:var(--bar-muted);font-size:12px;font-weight:600;flex:none}\n.nv-viewas select{height:28px;border:0;border-radius:6px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:13px;padding:0 6px;cursor:pointer}\n.nv-viewas select option{color:#111}\n.nv-viewas + .nv-sbtn{margin-left:0}\n.nv-viewas.float{position:fixed;right:12px;bottom:12px;z-index:60;background:#0f2747;color:#cbd5e1}\n.nv-viewbar{position:sticky;top:0;z-index:70;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:7px 12px;background:#e08a00;color:#1a1200;font-size:13px}\n.nv-viewbar button{border:1px solid #1a1200;background:transparent;border-radius:6px;padding:2px 10px;font:inherit;font-weight:600;cursor:pointer}\n.nv-menu{position:absolute;right:0;top:calc(100% + 10px);width:264px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;z-index:40}\n.nv-mh{display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--line-2);background:var(--surface-2)}\n.nv-mt{display:grid;gap:2px;min-width:0}\n.nv-mail{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.nv-role{font-size:12px;color:var(--muted)}\n.nv-mi{display:grid;padding:6px}\n.nv-menu .nv-item{display:flex;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:8px;color:var(--fg);padding:10px 10px;font-size:13.5px;font-weight:500}\n.nv-menu .nv-item:hover{background:var(--surface-2)}\n.nv-menu .nv-item.out{color:var(--bad)}\n.nv-menu .nv-item[hidden]{display:none!important}\n@media (max-width:1100px) and (min-width:721px){body.nv2 .mainnav a .nv-t{display:none}body.nv2 .mainnav a .beta{display:none}body.nv2 .mainnav a{padding:0 10px}body.nv2 .mainnav a[aria-current=\"page\"] .nv-t{display:inline}}\n@media (max-width:720px){\n  body.nv2 .appbar-in{flex-wrap:nowrap;min-height:56px;padding-top:0;gap:10px}\n  body.nv2 .logo{border-right:0;padding-right:0}\n  body.nv2 .nv-burger{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid var(--bar-line);background:rgba(255,255,255,.04);color:var(--bar-fg);flex:none}\n  body.nv2 .nv-burger svg{width:20px;height:20px}\n  body.nv2 .nv-page{display:block;font-weight:600;font-size:16px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}\n  body.nv2 .mainnav{display:none;position:absolute;left:0;right:0;top:100%;height:auto;margin:0;flex-direction:column;gap:2px;padding:8px max(12px,env(safe-area-inset-left,0px)) 12px;background:var(--bar);border-bottom:1px solid var(--bar-line);box-shadow:0 18px 30px rgba(8,13,22,.35);overflow:visible}\n  body.nv2 .appbar.nv-open .mainnav{display:flex}\n  body.nv2 .mainnav a{height:46px;padding:0 12px!important;font-size:15px}\n  body.nv2 .mainnav a .nv-t{display:inline}\n  body.nv2 .account{margin-left:0}\n  .nv-car{display:none}\n  .nv-sbtn{width:40px;height:40px;padding:0;justify-content:center;border-radius:10px;color:var(--bar-fg)}\n  .nv-sbtn span{display:none}\n  .nv-viewas span{display:none}\n  .nv-viewas{padding:0 2px;margin-right:4px}\n  body.nv2 .nv-sbtn + .account{margin-left:0}\n  .nv-ava{padding:3px;border:0;background:none}\n  .nv-menu{position:fixed;right:10px;left:auto;top:62px;width:min(300px,calc(100vw - 20px))}\n}";
   function svg(k) { return '<svg class="nv-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[k] || ICON.home) + '</svg>'; }
 
   window.addEventListener("DOMContentLoaded", function () {
@@ -196,9 +231,15 @@ var NV_CSS = "body.nv2 .appbar{background:linear-gradient(180deg,#121c2b,var(--b
     // Product trials link on every page (added here so each page's own nav needs no change)
     if (!Array.prototype.some.call(nav.querySelectorAll("a"), function (a) { return /\/trials\/(index\.html)?$/.test(a.pathname); })) {
       var tl = document.createElement("a"), tk = nav.querySelector('a[href$="tasks/"]');
-      tl.href = (/\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search|trials)\/(index\.html)?$/.test(location.pathname) ? "../" : "") + "trials/";
+      tl.href = (/\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search|trials|orders)\/(index\.html)?$/.test(location.pathname) ? "../" : "") + "trials/";
       tl.textContent = "Product trials";
       if (tk && tk.nextSibling) nav.insertBefore(tl, tk.nextSibling); else nav.appendChild(tl);
+    }
+    if (!Array.prototype.some.call(nav.querySelectorAll("a"), function (a) { return /\/orders\/(index\.html)?$/.test(a.pathname); })) {
+      var ol = document.createElement("a"), trl = Array.prototype.find.call(nav.querySelectorAll("a"), function (a) { return /\/trials\/(index\.html)?$/.test(a.pathname); });
+      ol.href = (/\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search|trials|orders)\/(index\.html)?$/.test(location.pathname) ? "../" : "") + "orders/";
+      ol.textContent = "Orders";
+      if (trl && trl.nextSibling) nav.insertBefore(ol, trl.nextSibling); else nav.appendChild(ol);
     }
 
     // Icons in front of every section link
@@ -206,8 +247,15 @@ var NV_CSS = "body.nv2 .appbar{background:linear-gradient(180deg,#121c2b,var(--b
       if (a.querySelector(".nv-i")) return;
       a.insertAdjacentHTML("afterbegin", svg(keyOf(a.pathname || a.getAttribute("href"))));
       var t = document.createElement("span"); t.className = "nv-t";
-      Array.prototype.slice.call(a.childNodes).forEach(function (n) { if (n.nodeType === 3 && n.textContent.trim()) { t.textContent = n.textContent.trim(); a.replaceChild(t, n); } });
+      Array.prototype.slice.call(a.childNodes).forEach(function (n) { if (n.nodeType === 3 && n.textContent.trim()) { t.textContent = n.textContent.trim(); a.replaceChild(t, n); if (!a.title) a.title = t.textContent; } });
     });
+
+    // Too many links for the width (admin sees the most): show icons only, the current page keeps its name
+    var fit = function () {
+      nav.classList.remove("nv-tight");
+      if (window.innerWidth > 720 && nav.scrollWidth > nav.clientWidth + 2) nav.classList.add("nv-tight");
+    };
+    setTimeout(fit, 0); setTimeout(fit, 400); window.addEventListener("resize", function () { clearTimeout(fit._t); fit._t = setTimeout(fit, 120); });
 
     // Page name beside the logo (phone)
     var cur = nav.querySelector('a[aria-current="page"] .nv-t');
@@ -219,7 +267,7 @@ var NV_CSS = "body.nv2 .appbar{background:linear-gradient(180deg,#121c2b,var(--b
     var acct = inner.querySelector(".account");
     if (!inner.querySelector(".nv-sbtn")) {
       var onSearch = /\/search\/(index\.html)?$/.test(location.pathname);
-      var root = /\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search|trials)\/(index\.html)?$/.test(location.pathname) ? "../" : "";
+      var root = /\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search|trials|orders)\/(index\.html)?$/.test(location.pathname) ? "../" : "";
       var sl = document.createElement("a");
       sl.className = "nv-sbtn"; sl.href = root + "search/"; sl.title = "Search everything (tickets, daily report, machines, stock)";
       if (onSearch) sl.setAttribute("aria-current", "page");

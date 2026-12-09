@@ -16,11 +16,11 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="../styles.css?v=20261208a">
+<link rel="stylesheet" href="../styles.css?v=20261209h">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.1/dist/umd/supabase.js"></script>
 <script>if (!window.supabase || !window.supabase.createClient) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>');</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="../js/config.js?v=20261209g"></script>
+<script src="../js/config.js?v=20261209i"></script>
 </head>
 <body>
 
@@ -152,7 +152,7 @@
     <div class="dlg-body">
       <fieldset><legend>Item</legend>
         <label><span class="req">Type</span>
-          <select id="e_kind"><option value="part">Spare part</option><option value="machine">Machine</option></select></label>
+          <select id="e_kind"><option value="part">Spare part</option><option value="product">Product (MIPOX: RF, PL, Eco Cleaner)</option><option value="machine">Machine</option></select></label>
         <label class="span2"><span class="req" id="lName">Part name</span><input id="e_name" required maxlength="160" autocomplete="off" placeholder="e.g. Projection lamp, Z-axis motor"></label>
         <label>Brand<input id="e_brand" list="brandList" autocomplete="off" maxlength="80" placeholder="Koh Young, Tamura…"></label>
         <label><span id="lModel">For machine model</span><input id="e_model" list="modelList" autocomplete="off" maxlength="120" placeholder="e.g. Zenith Alpha"></label>
@@ -169,6 +169,7 @@
       <fieldset><legend>Notes</legend>
         <label class="wide">Notes<textarea id="e_notes" rows="2" maxlength="2000" placeholder="e.g. Reserved for customer, supplier, price reference"></textarea></label>
       </fieldset>
+      <div class="st-flow" id="stFlow" hidden></div>
       <p class="help" id="editMeta"></p>
     </div>
     <div class="dlg-foot">
@@ -209,6 +210,6 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="import.js?v=20261111p"></script>
-<script src="stock.js?v=20261209c"></script>
+<script src="stock.js?v=20261209h"></script>
 </body>
 </html>
