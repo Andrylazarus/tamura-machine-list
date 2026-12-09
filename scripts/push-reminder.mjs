@@ -3,6 +3,7 @@
 //   - today's Daily Report is still empty
 //   - their tickets (Team Task, not done) with work date tomorrow
 //   - their tickets past the work date
+//   - their product trial follow-ups due today or tomorrow, or late (supabase/trials.sql)
 // Nothing to say = no notification. TEST_EMAIL sends a test notification to that person only.
 import { readFileSync } from "node:fs";
 import webpush from "web-push";
@@ -41,9 +42,10 @@ if (TEST) people = people.filter((id) => emailOf[id] === TEST);
 if (!people.length) { console.log(TEST ? `${TEST} has not turned on the reminder on any device.` : "Nobody has the reminder turned on."); process.exit(0); }
 
 const inList = (ids) => `(${ids.map((x) => `"${x}"`).join(",")})`;
-const [tasks, daily] = await Promise.all([
+const [tasks, daily, trials] = await Promise.all([
   api(`tasks?select=id,num,title,customer,due,assignee,status,kind&assignee=in.${inList(people)}&status=neq.done&due=lte.${TOMORROW}&order=due`),
-  api(`daily_reports?select=created_by&report_date=eq.${TODAY}&created_by=in.${inList(people)}`)
+  api(`daily_reports?select=created_by&report_date=eq.${TODAY}&created_by=in.${inList(people)}`),
+  api(`product_trials?select=customer,product,customer_pic,follow_up,owner,status&owner=in.${inList(people)}&follow_up=lte.${TOMORROW}&status=not.in.(ng,lost)&order=follow_up`).catch(() => [])
 ]);
 const wroteToday = new Set(daily.map((d) => d.created_by));
 
@@ -56,8 +58,11 @@ function message(id) {
   if (tomorrow.length === 1) { const t = tomorrow[0]; lines.push(`Tomorrow: ${code(t)} ${short(t.title, 60)}${t.customer ? " (" + t.customer + ")" : ""}`); }
   else if (tomorrow.length > 1) lines.push(`Tomorrow: ${tomorrow.length} tickets – ${tomorrow.slice(0, 3).map(code).join(", ")}${tomorrow.length > 3 ? "…" : ""}`);
   if (late.length) lines.push(`${late.length} ticket${late.length > 1 ? "s" : ""} past the work date.`);
+  const fu = trials.filter((r) => r.owner === id);
+  if (fu.length === 1) { const r = fu[0]; lines.push(`Trial follow-up ${r.follow_up < TODAY ? "(late)" : r.follow_up === TODAY ? "today" : "tomorrow"}: ${r.customer} · ${r.product}${r.customer_pic ? " (" + r.customer_pic + ")" : ""}`); }
+  else if (fu.length > 1) lines.push(`${fu.length} trial follow-ups: ${fu.slice(0, 3).map((r) => r.customer + " " + r.product).join(", ")}${fu.length > 3 ? "…" : ""}`);
   if (!lines.length) return null;
-  return { title: "Tamura · 5 pm reminder", body: lines.join("\n"), url: !wroteToday.has(id) ? "daily/" : "tasks/", tag: "tamura-5pm" };
+  return { title: "Tamura · 5 pm reminder", body: lines.join("\n"), url: !wroteToday.has(id) ? "daily/" : mine.length ? "tasks/" : fu.length ? "trials/" : "tasks/", tag: "tamura-5pm" };
 }
 
 let sent = 0, gone = 0, failed = 0;

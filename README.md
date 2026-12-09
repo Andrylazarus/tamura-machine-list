@@ -197,3 +197,9 @@ It reads every table and emails three files: `tamura-backup-<date>.json.gz` (eve
 - **Search** (`search/`): one box over tickets, ticket updates, daily report, machines and stock. Button in the header of every page, and a search box on Home. Nothing to set up.
 - **Calibration ticket ↔ Machine List**: run `supabase/task-machines.sql` once. A Calibration ticket then lets you tick the machines of the visit (customer → line / serial). When the ticket moves to Done, those machines get *Last calibration* = work date and *Next calibration* = work date + their usual interval (12 months if unknown).
 - **5 pm reminder (phone notification)**: run `supabase/push.sql` once and add the GitHub secret `VAPID_PRIVATE_KEY`. Everyone turns it on with *Reminder at 5 pm → Turn on* on Home (iPhone: install the app to the home screen first). Test it with Actions → *Push reminder* → Run workflow → `test_email`.
+
+## Product trials (MIPOX trial & sales tracking)
+
+Run `supabase/trials.sql` once. It creates the trial tables and adds the trials of the 30 Nov 2026 report (only when the table is empty).
+The page `trials/` shows a customer × product matrix with status (pending → sample → running → good / NG → quotation → PO, or lost), next follow-up date, follow-up owner, customer PIC, price concern and a history per trial.
+Export Excel, or Report / PDF for the same layout as the monthly report. Follow-ups that are due also appear in the 5 pm phone reminder.

@@ -88,10 +88,10 @@ window.APP_MATCH = function (hay, q) {
 // ---------- Back + Home bar on every section (not on Home itself) ----------
 (function () {
   var path = location.pathname.replace(/index\.html$/, "");
-  var m = path.match(/\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search)\/$/);
+  var m = path.match(/\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search|trials)\/$/);
   var section = m ? m[1] : "machines";
   if (section === "home") return;
-  var NAMES = { machines: "Machines", stock: "Stock", daily: "Daily report", attendance: "Attendance", calibration: "Calibration report", transport: "Transport claim", tasks: "Team tasks", schedule: "Schedule", search: "Search" };
+  var NAMES = { machines: "Machines", stock: "Stock", daily: "Daily report", attendance: "Attendance", calibration: "Calibration report", transport: "Transport claim", tasks: "Team tasks", schedule: "Schedule", search: "Search", trials: "Product trials" };
   var home = section === "machines" ? "home/" : "../home/";
   function goBack() {
     var sameSite = false;
@@ -160,9 +160,10 @@ window.APP_MATCH = function (hay, q) {
     calibration: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
     transport: '<path d="M3 16V7a1 1 0 0 1 1-1h10v10M14 9h4l3 4v3h-7"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
     tasks: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11"/>',
+    trials: '<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>',
     schedule: '<path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>'
   };
-  function keyOf(href) { var m = String(href || "").match(/(home|stock|daily|attendance|calibration|transport|tasks|schedule)\/?$/); return m ? m[1] : "machines"; }
+  function keyOf(href) { var m = String(href || "").match(/(home|stock|daily|attendance|calibration|transport|tasks|schedule|trials)\/?$/); return m ? m[1] : "machines"; }
 var NV_CSS = "body.nv2 .appbar{background:linear-gradient(180deg,#121c2b,var(--bar));box-shadow:0 1px 0 var(--bar-line),0 6px 18px rgba(8,13,22,.18)}\nbody.nv2 .appbar-in{min-height:60px;gap:18px}\nbody.nv2 .logo{padding-right:16px;border-right:1px solid var(--bar-line);height:32px}\nbody.nv2 .mark{box-shadow:inset 0 0 0 1px rgba(255,255,255,.15),0 2px 6px rgba(31,86,201,.45)}\nbody.nv2 .mainnav{align-self:center;gap:4px}\nbody.nv2 .mainnav a{gap:8px;height:36px;padding:0 12px;border:0;border-radius:8px;font-size:13.5px;color:var(--bar-muted);transition:background .15s,color .15s}\nbody.nv2 .mainnav a:hover{background:rgba(255,255,255,.06);color:var(--bar-fg)}\nbody.nv2 .mainnav a[aria-current=\"page\"]{background:rgba(122,162,255,.16);color:#fff;box-shadow:inset 0 0 0 1px rgba(122,162,255,.28)}\nbody.nv2 .mainnav a[aria-current=\"page\"] .nv-i{color:#9db8ff}\nbody.nv2 .nv-i{width:17px;height:17px;flex:none;opacity:.9}\nbody.nv2 .mainnav .beta{margin-left:0}\nbody.nv2 .nv-page,body.nv2 .nv-burger{display:none}\nbody.nv2 .nv-hide{display:none!important}\nbody.nv2 .account{position:relative;gap:0}\n.nv-ava{display:inline-flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;border-radius:999px;border:1px solid var(--bar-line);background:rgba(255,255,255,.04);color:var(--bar-fg)}\n.nv-ava:hover,.nv-ava[aria-expanded=\"true\"]{border-color:var(--bar-muted);background:rgba(255,255,255,.08)}\n.nv-ini{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#3b6fe0,#1f56c9);color:#fff;font-size:12px;font-weight:700;letter-spacing:.02em}\n.nv-ini.lg{width:40px;height:40px;font-size:14px;flex:none}\n.nv-car{width:14px;height:14px;color:var(--bar-muted)}\n.nv-sbtn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;margin-left:auto;border-radius:9px;border:1px solid var(--bar-line);background:rgba(255,255,255,.04);color:var(--bar-muted);font-size:13.5px;font-weight:500;text-decoration:none;flex:none}\n.nv-sbtn:hover,.nv-sbtn[aria-current=\"page\"]{color:#fff;background:rgba(255,255,255,.08);border-color:var(--bar-muted)}\n.nv-sbtn svg{width:17px;height:17px}\nbody.nv2 .nv-sbtn + .account{margin-left:10px}\n.nv-menu{position:absolute;right:0;top:calc(100% + 10px);width:264px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;z-index:40}\n.nv-mh{display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--line-2);background:var(--surface-2)}\n.nv-mt{display:grid;gap:2px;min-width:0}\n.nv-mail{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.nv-role{font-size:12px;color:var(--muted)}\n.nv-mi{display:grid;padding:6px}\n.nv-menu .nv-item{display:flex;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:8px;color:var(--fg);padding:10px 10px;font-size:13.5px;font-weight:500}\n.nv-menu .nv-item:hover{background:var(--surface-2)}\n.nv-menu .nv-item.out{color:var(--bad)}\n.nv-menu .nv-item[hidden]{display:none!important}\n@media (max-width:1100px) and (min-width:721px){body.nv2 .mainnav a .nv-t{display:none}body.nv2 .mainnav a .beta{display:none}body.nv2 .mainnav a{padding:0 10px}body.nv2 .mainnav a[aria-current=\"page\"] .nv-t{display:inline}}\n@media (max-width:720px){\n  body.nv2 .appbar-in{flex-wrap:nowrap;min-height:56px;padding-top:0;gap:10px}\n  body.nv2 .logo{border-right:0;padding-right:0}\n  body.nv2 .nv-burger{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;border:1px solid var(--bar-line);background:rgba(255,255,255,.04);color:var(--bar-fg);flex:none}\n  body.nv2 .nv-burger svg{width:20px;height:20px}\n  body.nv2 .nv-page{display:block;font-weight:600;font-size:16px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}\n  body.nv2 .mainnav{display:none;position:absolute;left:0;right:0;top:100%;height:auto;margin:0;flex-direction:column;gap:2px;padding:8px max(12px,env(safe-area-inset-left,0px)) 12px;background:var(--bar);border-bottom:1px solid var(--bar-line);box-shadow:0 18px 30px rgba(8,13,22,.35);overflow:visible}\n  body.nv2 .appbar.nv-open .mainnav{display:flex}\n  body.nv2 .mainnav a{height:46px;padding:0 12px!important;font-size:15px}\n  body.nv2 .mainnav a .nv-t{display:inline}\n  body.nv2 .account{margin-left:0}\n  .nv-car{display:none}\n  .nv-sbtn{width:40px;height:40px;padding:0;justify-content:center;border-radius:10px;color:var(--bar-fg)}\n  .nv-sbtn span{display:none}\n  body.nv2 .nv-sbtn + .account{margin-left:0}\n  .nv-ava{padding:3px;border:0;background:none}\n  .nv-menu{position:fixed;right:10px;left:auto;top:62px;width:min(300px,calc(100vw - 20px))}\n}";
   function svg(k) { return '<svg class="nv-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[k] || ICON.home) + '</svg>'; }
 
@@ -172,6 +173,14 @@ var NV_CSS = "body.nv2 .appbar{background:linear-gradient(180deg,#121c2b,var(--b
     // Header styles live here with the script, so the two always arrive together (no stale-cache mix)
     var st = document.createElement("style"); st.id = "nv2-css"; st.textContent = NV_CSS; document.head.appendChild(st);
     document.body.classList.add("nv2");
+
+    // Product trials link on every page (added here so each page's own nav needs no change)
+    if (!Array.prototype.some.call(nav.querySelectorAll("a"), function (a) { return /\/trials\/(index\.html)?$/.test(a.pathname); })) {
+      var tl = document.createElement("a"), tk = nav.querySelector('a[href$="tasks/"]');
+      tl.href = (/\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search|trials)\/(index\.html)?$/.test(location.pathname) ? "../" : "") + "trials/";
+      tl.textContent = "Product trials";
+      if (tk && tk.nextSibling) nav.insertBefore(tl, tk.nextSibling); else nav.appendChild(tl);
+    }
 
     // Icons in front of every section link
     nav.querySelectorAll("a").forEach(function (a) {
@@ -191,7 +200,7 @@ var NV_CSS = "body.nv2 .appbar{background:linear-gradient(180deg,#121c2b,var(--b
     var acct = inner.querySelector(".account");
     if (!inner.querySelector(".nv-sbtn")) {
       var onSearch = /\/search\/(index\.html)?$/.test(location.pathname);
-      var root = /\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search)\/(index\.html)?$/.test(location.pathname) ? "../" : "";
+      var root = /\/(stock|daily|attendance|calibration|transport|tasks|schedule|home|search|trials)\/(index\.html)?$/.test(location.pathname) ? "../" : "";
       var sl = document.createElement("a");
       sl.className = "nv-sbtn"; sl.href = root + "search/"; sl.title = "Search everything (tickets, daily report, machines, stock)";
       if (onSearch) sl.setAttribute("aria-current", "page");
