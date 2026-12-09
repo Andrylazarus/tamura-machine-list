@@ -203,3 +203,9 @@ It reads every table and emails three files: `tamura-backup-<date>.json.gz` (eve
 Run `supabase/trials.sql` once. It creates the trial tables and adds the trials of the 30 Nov 2026 report (only when the table is empty).
 The page `trials/` shows a customer × product matrix with status (pending → sample → running → good / NG → quotation → PO, or lost), next follow-up date, follow-up owner, customer PIC, monthly need (quantity + unit per month, totalled per product: PO closed vs. still to win), price concern and a history per trial.
 Export Excel, or Report / PDF for the same layout as the monthly report. Follow-ups that are due also appear in the 5 pm phone reminder.
+
+## Sales accounts
+
+Run `supabase/sales.sql` once (after `trials.sql`). The admin can then give an account the role **sales** under Machine List → Users.
+A sales account sees only Home (a product-trial summary: KPIs, follow-ups this week, monthly need) and Product trials; any other page sends it to Product trials,
+and the database keeps all other data closed for it. Its 5 pm reminder only lists its trial follow-ups.

@@ -76,14 +76,16 @@
     state.user = user;
     sb.from("profiles").select("role").eq("id", user.id).maybeSingle().then(function (res) {
       var role = res.data && res.data.role;
-      if (role !== "admin" && role !== "viewer") { $("pendingEmail").textContent = user.email || ""; show("viewPending"); return; }
+      window.APP_FOR_SALES && window.APP_FOR_SALES(role);
+      if (role !== "admin" && role !== "viewer" && role !== "sales") { $("pendingEmail").textContent = user.email || ""; show("viewPending"); return; }
       state.role = role;
       $("userEmail").textContent = user.email || ""; $("userRole").textContent = role; $("userRole").className = "role " + role;
       var setOwner = function (ok) { document.querySelectorAll("[data-owner]").forEach(function (a) { a.hidden = !ok; }); };
       setOwner(role === "admin");
       if (role !== "admin" && window.APP_IS_OWNER) window.APP_IS_OWNER(user.email).then(setOwner);
       show("viewApp");
-      sb.rpc("team_members").then(function (r) {
+      // trial_members (sales.sql) includes sales accounts; team_members is the older list without them
+      sb.rpc("trial_members").then(function (r) { return r && !r.error ? r : sb.rpc("team_members"); }).then(function (r) {
         state.team = (r && r.data) || [];
         state.team.forEach(function (m) { var nm = (m.name || "").trim(); state.people[m.id] = nm && nm.indexOf("@") < 0 ? nm : displayName(m.email); });
         $("fOwner").innerHTML = '<option value="">Nobody yet</option>' + state.team.slice().sort(function (a, b) { return person(a.id).localeCompare(person(b.id)); })
@@ -112,6 +114,9 @@
       }
       state.rows = res.data || [];
       render();
+      // Link from Home: ?id=<trial> opens that trial once
+      var want = new URLSearchParams(location.search).get("id");
+      if (want && !load._opened) { load._opened = true; var w = state.rows.find(function (x) { return x.id === want; }); if (w) openTrial(w); }
       if (state.editing && $("dlgTrial").open) { var r = state.rows.find(function (x) { return x.id === state.editing.id; }); if (r) { state.editing = r; loadLog(r.id); } }
     });
   }

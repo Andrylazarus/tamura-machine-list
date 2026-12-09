@@ -108,6 +108,7 @@
     }
     sb.from("profiles").select("role,email").eq("id", user.id).maybeSingle().then(function (res) {
       var role = res.data && res.data.role;
+      if (window.APP_FOR_SALES && window.APP_FOR_SALES(role)) return;   // sales: only Home and Product trials
       if (!role || role === "pending") {
         $("pendingEmail").textContent = user.email || ""; show("viewPending"); return;
       }
@@ -766,7 +767,7 @@
         var self = state.user && u.id === state.user.id;
         return '<tr><td>' + esc(u.email) + (self ? ' <span class="sub">(you)</span>' : '') + '</td><td>' +
           (named ? '<input data-name="' + esc(u.id) + '" value="' + esc(u.name || "") + '" placeholder="' + esc(String(u.email || "").split("@")[0]) + '" aria-label="Display name for ' + esc(u.email) + '">' : '<span class="sub">—</span>') + '</td><td><select data-uid="' + esc(u.id) + '"' + (self ? ' disabled title="You can\'t change your own role"' : '') + ' aria-label="Role for ' + esc(u.email) + '">' +
-          ["pending", "viewer", "admin"].map(function (r) { return '<option' + (r === u.role ? ' selected' : '') + '>' + r + '</option>'; }).join("") +
+          ["pending", "viewer", "sales", "admin"].map(function (r) { return '<option' + (r === u.role ? ' selected' : '') + '>' + r + '</option>'; }).join("") +
           '</select></td><td class="sub">' + esc(new Date(u.created_at).toLocaleDateString("en-GB")) + '</td></tr>';
       }).join("");
     });

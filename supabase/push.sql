@@ -33,7 +33,7 @@ security definer
 set search_path = public
 as $$
 begin
-  if auth.uid() is null or public.app_role() not in ('admin', 'viewer') then raise exception 'not allowed'; end if;
+  if auth.uid() is null or public.app_role() not in ('admin', 'viewer', 'sales') then raise exception 'not allowed'; end if;
   if p_endpoint !~ '^https://' or length(p_endpoint) > 1000 then raise exception 'bad endpoint'; end if;
   insert into public.push_subscriptions (endpoint, user_id, p256dh, auth, user_agent)
   values (p_endpoint, auth.uid(), left(p_p256dh, 200), left(p_auth, 100), left(coalesce(p_ua, ''), 200))

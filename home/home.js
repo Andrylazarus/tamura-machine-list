@@ -56,6 +56,7 @@
     state.user = user;
     sb.from("profiles").select("role,email").eq("id", user.id).maybeSingle().then(function (res) {
       var role = res.data && res.data.role;
+      if (role === "sales") { enterSales(user, role); return; }
       if (role !== "admin" && role !== "viewer") { $("pendingEmail").textContent = user.email || ""; show("viewPending"); return; }
       state.role = role;
       $("userEmail").textContent = user.email || "";
@@ -100,7 +101,55 @@
       $("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + " · refreshes when you come back to this tab";
     });
   }
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && state.role) load(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && state.role) (state.role === "sales" ? loadSales : load)(); });
+
+  // ---------- Home for sales accounts: product trials only (supabase/sales.sql) ----------
+  function enterSales(user, role) {
+    state.role = role;
+    window.APP_FOR_SALES && window.APP_FOR_SALES(role);
+    $("userEmail").textContent = user.email || "";
+    $("userRole").textContent = role; $("userRole").className = "role " + role;
+    $("salesHome").hidden = false;
+    var eb = document.querySelector(".hero .eyebrow"); if (eb) eb.textContent = "PT. Tamura Trade Indonesia · Sales";
+    show("viewApp"); loadSales();
+    if (window.TPush) window.TPush.init(sb, $("pushCard"), { sales: true });
+  }
+  var SG = { pending: "pending", sample: "pending", running: "pending", good: "good", quotation: "good", po: "good", ng: "ng", lost: "ng" };
+  function loadSales() {
+    var now = new Date(), hr = now.getHours();
+    $("today").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    return Promise.all([
+      sb.rpc("trial_members"),
+      sb.from("product_trials").select("id,customer,product,status,next_action,remarks,customer_pic,owner,follow_up,monthly_qty,monthly_unit").order("follow_up", { ascending: true, nullsFirst: false })
+    ]).then(function (out) {
+      (rows(out[0]) || []).forEach(function (m) { var nm = (m.name || "").trim(); state.people[m.id] = nm || displayName(m.email); });
+      var first = (person(state.user.id) || "").split(" ")[0];
+      $("greet").textContent = (hr < 11 ? "Good morning" : hr < 15 ? "Good afternoon" : "Good evening") + (first ? ", " + first : "");
+      var list = rows(out[1]);
+      if (!list) { $("banner").hidden = false; $("banner").textContent = "Product trials are not available yet. Ask the admin to run supabase/trials.sql and supabase/sales.sql."; return; }
+      $("banner").hidden = true;
+      var c = { cust: {}, total: list.length, good: 0, po: 0, ng: 0, pending: 0, late: 0 };
+      list.forEach(function (r) { c.cust[r.customer] = 1; c[SG[r.status] || "pending"]++; if (r.status === "po") c.po++; });
+      var k = function (v, label, cls, hint) { return '<a class="kpi ' + cls + '" href="../trials/"><span class="k">' + label + '</span><span class="v">' + v + '</span><span class="h">' + hint + "</span></a>"; };
+      var due = list.filter(function (r) { return r.follow_up && SG[r.status] !== "ng" && dd(r.follow_up) <= 7; }).sort(function (a, b) { return a.follow_up.localeCompare(b.follow_up); });
+      var late = due.filter(function (r) { return dd(r.follow_up) < 0; }).length;
+      $("sKpis").innerHTML = k(Object.keys(c.cust).length, "Customers", "", c.total + " trials") + k(c.good, "Trial good", "ok", c.po + " with PO closed") +
+        k(c.pending, "Pending trial", "warn", "still to win") + k(c.ng, "Trial NG / lost", "bad", "&nbsp;") + k(due.length, "Follow-ups this week", late ? "bad" : "", late ? late + " late" : "&nbsp;");
+      $("sFollow").innerHTML = due.length ? due.map(function (r) {
+        var n = dd(r.follow_up), w = n < 0 ? ["late", (-n) + "d late"] : n === 0 ? ["today", "Today"] : n === 1 ? ["soon", "Tomorrow"] : ["soon", "In " + n + " days"];
+        return '<a class="s-fu' + (r.owner === state.user.id ? " mine" : "") + '" href="../trials/?id=' + encodeURIComponent(r.id) + '"><span class="w ' + w[0] + '">' + w[1] + '</span><span class="t"><b>' + esc(r.customer) + " · " + esc(r.product) + "</b>" +
+          esc(r.next_action || r.remarks || "Follow up") + "<span>" + esc([r.customer_pic, r.owner ? "by " + person(r.owner) : ""].filter(Boolean).join(" · ")) + "</span></span></a>";
+      }).join("") : '<p class="s-empty">No follow-ups in the next 7 days. Set a next follow-up date on each open trial.</p>';
+      var prods = {}; list.forEach(function (r) { if (r.monthly_qty == null || r.monthly_qty === "") return; var p = prods[r.product] = prods[r.product] || { po: {}, op: {} }; var u = r.monthly_unit || "";
+        if (r.status === "po") p.po[u] = (p.po[u] || 0) + Number(r.monthly_qty); else if (SG[r.status] !== "ng") p.op[u] = (p.op[u] || 0) + Number(r.monthly_qty); });
+      var fmt = function (o) { var ks = Object.keys(o); return ks.length ? ks.map(function (u) { return Number(o[u]).toLocaleString("en-US", { maximumFractionDigits: 2 }) + (u ? " " + u : ""); }).join(" + ") : "–"; };
+      var names = Object.keys(prods);
+      $("sNeed").innerHTML = names.length ? names.map(function (p) { return '<div class="s-nd"><b>' + esc(p) + '</b><span class="po"><small>PO closed</small>' + esc(fmt(prods[p].po)) + '</span><span class="op"><small>Still to win</small>' + esc(fmt(prods[p].op)) + "</span></div>"; }).join("")
+        : '<p class="s-empty">No monthly need filled in yet.</p>';
+      $("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + " · refreshes when you come back to this tab";
+    });
+  }
+  function dd(s) { var p = s.split("-").map(Number), t = new Date(); return Math.round((new Date(p[0], p[1] - 1, p[2]) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); }
 
   // ---------- machines & calibration ----------
   function renderMachines(all) {

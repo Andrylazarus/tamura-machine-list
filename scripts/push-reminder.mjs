@@ -37,6 +37,7 @@ const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s)
 
 const [subs, profiles] = await Promise.all([api("push_subscriptions?select=*"), api("profiles?select=id,email,role")]);
 const emailOf = Object.fromEntries(profiles.map((p) => [p.id, (p.email || "").toLowerCase()]));
+const roleOf = Object.fromEntries(profiles.map((p) => [p.id, p.role]));
 let people = [...new Set(subs.map((s) => s.user_id))];
 if (TEST) people = people.filter((id) => emailOf[id] === TEST);
 if (!people.length) { console.log(TEST ? `${TEST} has not turned on the reminder on any device.` : "Nobody has the reminder turned on."); process.exit(0); }
@@ -53,8 +54,8 @@ function message(id) {
   if (TEST) return { title: "Tamura · test", body: "Test notification: the 5 pm reminder works on this device.", url: "home/", tag: "tamura-test" };
   const mine = tasks.filter((t) => t.assignee === id && (t.kind || "task") === "task");
   const tomorrow = mine.filter((t) => t.due === TOMORROW), late = mine.filter((t) => t.due < TODAY);
-  const lines = [];
-  if (!wroteToday.has(id)) lines.push("Daily Report for today is still empty.");
+  const lines = [], sales = roleOf[id] === "sales";   // sales accounts: only their trial follow-ups
+  if (!sales && !wroteToday.has(id)) lines.push("Daily Report for today is still empty.");
   if (tomorrow.length === 1) { const t = tomorrow[0]; lines.push(`Tomorrow: ${code(t)} ${short(t.title, 60)}${t.customer ? " (" + t.customer + ")" : ""}`); }
   else if (tomorrow.length > 1) lines.push(`Tomorrow: ${tomorrow.length} tickets – ${tomorrow.slice(0, 3).map(code).join(", ")}${tomorrow.length > 3 ? "…" : ""}`);
   if (late.length) lines.push(`${late.length} ticket${late.length > 1 ? "s" : ""} past the work date.`);
@@ -62,7 +63,7 @@ function message(id) {
   if (fu.length === 1) { const r = fu[0]; lines.push(`Trial follow-up ${r.follow_up < TODAY ? "(late)" : r.follow_up === TODAY ? "today" : "tomorrow"}: ${r.customer} · ${r.product}${r.customer_pic ? " (" + r.customer_pic + ")" : ""}`); }
   else if (fu.length > 1) lines.push(`${fu.length} trial follow-ups: ${fu.slice(0, 3).map((r) => r.customer + " " + r.product).join(", ")}${fu.length > 3 ? "…" : ""}`);
   if (!lines.length) return null;
-  return { title: "Tamura · 5 pm reminder", body: lines.join("\n"), url: !wroteToday.has(id) ? "daily/" : mine.length ? "tasks/" : fu.length ? "trials/" : "tasks/", tag: "tamura-5pm" };
+  return { title: "Tamura · 5 pm reminder", body: lines.join("\n"), url: sales ? "trials/" : !wroteToday.has(id) ? "daily/" : mine.length ? "tasks/" : fu.length ? "trials/" : "tasks/", tag: "tamura-5pm" };
 }
 
 let sent = 0, gone = 0, failed = 0;

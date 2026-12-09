@@ -17,10 +17,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="../styles.css?v=20261208a">
-<link rel="stylesheet" href="home.css?v=20261208a">
+<link rel="stylesheet" href="home.css?v=20261209a">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.1/dist/umd/supabase.js"></script>
 <script>if (!window.supabase || !window.supabase.createClient) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"><\/script>');</script>
-<script src="../js/config.js?v=20261209b"></script>
+<script src="../js/config.js?v=20261209e"></script>
 </head>
 <body>
 
@@ -76,7 +76,7 @@
         <h1 id="greet">Welcome</h1>
         <p class="lede" id="today"></p>
       </div>
-      <div class="hero-a">
+      <div class="hero-a svc-only">
         <a class="btn" href="../daily/">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Daily report</a>
         <a class="btn primary" href="../tasks/">
@@ -84,7 +84,7 @@
       </div>
     </section>
 
-    <form class="hsearch" action="../search/" method="get" role="search">
+    <form class="hsearch svc-only" action="../search/" method="get" role="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input type="search" name="q" placeholder="Search serial number, customer, TSK-012, problem…" aria-label="Search everything" enterkeyhint="search">
     </form>
@@ -93,7 +93,27 @@
     <div id="banner" class="banner" hidden></div>
     <div id="pendingBar" class="banner info" hidden><span id="pendingText"></span><a class="btn" href="../">Review on Machine List</a></div>
 
-    <section class="kpis" aria-label="At a glance">
+    <!-- Home for sales accounts (supabase/sales.sql): product trials only -->
+    <div id="salesHome" hidden>
+      <section class="kpis s-kpis" id="sKpis" aria-label="Product trials at a glance"></section>
+      <div class="grid">
+        <div class="col">
+          <section class="panel">
+            <header class="p-h"><h2>Follow-ups in the next 7 days</h2><a class="p-more" href="../trials/">Product trials →</a></header>
+            <div class="p-b" id="sFollow"><div class="skel"></div></div>
+          </section>
+        </div>
+        <div class="col">
+          <section class="panel">
+            <header class="p-h"><h2>Monthly need</h2><a class="p-more" href="../trials/">All trials →</a></header>
+            <div class="p-b" id="sNeed"><div class="skel"></div></div>
+          </section>
+          <a class="tile s-tile" href="../trials/"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/></svg></span><b>Product trials</b><span>Customer × product status, follow-ups, history, Excel and PDF report</span></a>
+        </div>
+      </div>
+    </div>
+
+    <section class="kpis svc-only" aria-label="At a glance">
       <a class="kpi" href="../"><span class="k">Machines installed</span><span class="v" id="kMach">–</span><span class="h" id="kMachH">&nbsp;</span></a>
       <a class="kpi bad" href="../"><span class="k"><span class="dot"></span>Calibration overdue</span><span class="v" id="kOver">–</span><span class="h">needs a visit now</span></a>
       <a class="kpi warn" href="../"><span class="k"><span class="dot"></span>Calibration in 30 days</span><span class="v" id="kDue">–</span><span class="h">plan the visit</span></a>
@@ -101,7 +121,7 @@
       <a class="kpi" href="../stock/"><span class="k">Stock to reorder</span><span class="v" id="kStock">–</span><span class="h" id="kStockH">&nbsp;</span></a>
     </section>
 
-    <div class="grid">
+    <div class="grid svc-only">
       <div class="col">
       <section class="panel" style="order:1">
         <header class="p-h"><h2>Tasks needing attention</h2><a class="p-more" href="../tasks/">All tasks →</a></header>
@@ -143,7 +163,7 @@
   </div>
 </div>
 
-<script src="../js/push.js?v=20261208a"></script>
-<script src="home.js?v=20261208a"></script>
+<script src="../js/push.js?v=20261209a"></script>
+<script src="home.js?v=20261209b"></script>
 </body>
 </html>

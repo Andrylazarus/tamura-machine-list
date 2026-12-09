@@ -923,6 +923,7 @@
     const p = await sb.from("profiles").select("role,email").eq("id", u.id).maybeSingle();
     if (p.error) return gate("login", "Could not check your account: " + p.error.message);
     const role = p.data && p.data.role;
+    if (window.APP_FOR_SALES && window.APP_FOR_SALES(role)) return;   // sales: only Home and Product trials
     if (role !== "admin" && role !== "viewer") return gate("pending");
     // The task board is open to every approved account; the schedule is for admins (and the owner account).
     const owner = role === "admin" || (!!window.APP_IS_OWNER && await window.APP_IS_OWNER(u.email));

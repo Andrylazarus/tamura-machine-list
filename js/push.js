@@ -15,9 +15,10 @@
   }
   function reg() { return navigator.serviceWorker.ready; }
 
-  function init(sb, el) {
+  function init(sb, el, opt) {
     if (!el || !KEY) return;
-    var DESC = "One notification at 17:00 (Mon–Sat): today's Daily Report if still empty, and your tickets with work date tomorrow or already late.";
+    var DESC = opt && opt.sales ? "One notification at 17:00 (Mon–Sat) with your product trial follow-ups due today, tomorrow or already late."
+      : "One notification at 17:00 (Mon–Sat): today's Daily Report if still empty, and your tickets with work date tomorrow or already late.";
     function paint(mode, note) {
       el.hidden = false;
       var on = mode === "on";

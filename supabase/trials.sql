@@ -3,7 +3,7 @@
 -- One row per customer × product, with its status, follow-up date and history.
 --   Status: pending → sample → running → good / ng → quotation → po  (or lost)
 --   Monthly need: how much of the product the customer uses per month (quantity + unit)
--- Everyone with an account (admin or viewer) can read, add and update trials; only admins delete.
+-- Admin, viewer and sales accounts (supabase/sales.sql) can read, add and update trials; only admins delete.
 -- Every change of status, remarks or next action is written to product_trial_log automatically.
 -- At the end, the trials of the 30 Nov 2026 report are added once (only when the table is empty).
 -- Run once in Supabase → SQL Editor. Safe to run again.
@@ -54,18 +54,18 @@ drop policy if exists "trials: read" on public.product_trials;
 drop policy if exists "trials: add" on public.product_trials;
 drop policy if exists "trials: update" on public.product_trials;
 drop policy if exists "trials: delete" on public.product_trials;
-create policy "trials: read"   on public.product_trials for select to authenticated using (public.app_role() in ('admin', 'viewer'));
-create policy "trials: add"    on public.product_trials for insert to authenticated with check (public.app_role() in ('admin', 'viewer'));
-create policy "trials: update" on public.product_trials for update to authenticated using (public.app_role() in ('admin', 'viewer')) with check (public.app_role() in ('admin', 'viewer'));
+create policy "trials: read"   on public.product_trials for select to authenticated using (public.app_role() in ('admin', 'viewer', 'sales'));
+create policy "trials: add"    on public.product_trials for insert to authenticated with check (public.app_role() in ('admin', 'viewer', 'sales'));
+create policy "trials: update" on public.product_trials for update to authenticated using (public.app_role() in ('admin', 'viewer', 'sales')) with check (public.app_role() in ('admin', 'viewer', 'sales'));
 create policy "trials: delete" on public.product_trials for delete to authenticated using (public.app_role() = 'admin');
 grant select, insert, update, delete on public.product_trials to authenticated;
 
 drop policy if exists "trial log: read" on public.product_trial_log;
 drop policy if exists "trial log: add note" on public.product_trial_log;
 drop policy if exists "trial log: delete own note" on public.product_trial_log;
-create policy "trial log: read" on public.product_trial_log for select to authenticated using (public.app_role() in ('admin', 'viewer'));
+create policy "trial log: read" on public.product_trial_log for select to authenticated using (public.app_role() in ('admin', 'viewer', 'sales'));
 create policy "trial log: add note" on public.product_trial_log for insert to authenticated
-  with check (public.app_role() in ('admin', 'viewer') and kind = 'note' and created_by = auth.uid());
+  with check (public.app_role() in ('admin', 'viewer', 'sales') and kind = 'note' and created_by = auth.uid());
 create policy "trial log: delete own note" on public.product_trial_log for delete to authenticated
   using (kind = 'note' and (created_by = auth.uid() or public.app_role() = 'admin'));
 grant select, insert, delete on public.product_trial_log to authenticated;
