@@ -56,6 +56,16 @@ $$;
 revoke all on function public.trial_members() from public, anon;
 grant execute on function public.trial_members() to authenticated;
 
+-- 4. Stock: viewers and sales may delete the stock items they added themselves (admin: all)
+do $$
+begin
+  if to_regclass('public.stock_items') is null then return; end if;
+  execute 'drop policy if exists "stock: admin delete" on public.stock_items';
+  execute $p$create policy "stock: admin delete" on public.stock_items for delete to authenticated
+    using (public.app_role() = 'admin' or (public.app_role() = 'viewer' and created_by = auth.uid()))$p$;
+end;
+$$;
+
 notify pgrst, 'reload schema';
 
 -- Who is sales:  select email, role from public.profiles where role = 'sales';

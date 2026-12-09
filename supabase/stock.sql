@@ -68,7 +68,7 @@ create policy "stock: admin or creator update" on public.stock_items
 drop policy if exists "stock: admin delete" on public.stock_items;
 create policy "stock: admin delete" on public.stock_items
   for delete to authenticated
-  using (public.app_role() = 'admin');
+  using (public.app_role() = 'admin' or (public.app_role() = 'viewer' and created_by = auth.uid()));   -- viewers and sales: only items they added
 
 revoke all on public.stock_items from anon;
 grant select, insert, update, delete on public.stock_items to authenticated;

@@ -272,7 +272,7 @@
     $("editMeta").textContent = m ? ((who(m) ? "Added by " + who(m) + ". " : "") + (m.updatedAt ? "Last changed " + new Date(m.updatedAt).toLocaleString("en-GB") + ". " : "") +
       (!isAdmin() ? (ok ? "You added this item, so you can edit it." : "View only: you can edit the items you added yourself.") : "")) : "";
     $("btnSave").hidden = !ok;
-    $("delArea").innerHTML = (m && isAdmin()) ? '<button class="btn danger" type="button" id="btnDel">Delete</button>' : '';
+    $("delArea").innerHTML = (m && canEdit(m)) ? '<button class="btn danger" type="button" id="btnDel">Delete</button>' : '';   // admin, or the person who added it
     $("dlgEdit").showModal();
     if (!m) setTimeout(function () { $("e_name").focus(); }, 30);
   }
@@ -283,8 +283,10 @@
   $("delArea").addEventListener("click", function (e) {
     if (e.target.id === "btnDel") $("delArea").innerHTML = '<span class="confirm">Delete this item? <button class="btn danger solid" type="button" id="btnDelYes">Delete</button><button class="btn" type="button" id="btnDelNo">Keep</button></span>';
     if (e.target.id === "btnDelNo") $("delArea").innerHTML = '<button class="btn danger" type="button" id="btnDel">Delete</button>';
-    if (e.target.id === "btnDelYes") sb.from("stock_items").delete().eq("id", editing._id).then(function (res) {
+    if (e.target.id === "btnDelYes") sb.from("stock_items").delete().eq("id", editing._id).select("id").then(function (res) {
       if (res.error) { toast("Could not delete: " + errText(res.error)); return; }
+      // nothing deleted = the database did not allow it (run the latest supabase/sales.sql)
+      if (Array.isArray(res.data) && !res.data.length) { toast("Could not delete: not allowed. Ask the admin."); return; }
       state.docs.delete(editing._id); render(); $("dlgEdit").close(); toast("Item deleted");
     });
   });
